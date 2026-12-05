@@ -771,6 +771,8 @@ export class UserAdminService {
               whatsappNumber: whatsappNum,
               centreId: data.centreId,
               clientId: data.clientId,
+              actorEmail: inviterEmail,
+              timestamp: new Date().toISOString(),
             },
           },
         });

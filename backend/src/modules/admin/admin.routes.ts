@@ -115,10 +115,12 @@ router.delete('/exams/shifts/:shiftId', requireRole(Role.ADMIN), AdminController
 
 // Centre Management (Overview & Lifecycle per OEMP PDF)
 router.get('/centres/summary', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.getCentresSummary);
+router.get('/centres/auditors', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.listActiveAuditors);
 router.get('/centres', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), validateRequest({ query: centreQuerySchema }), AdminController.listCentres);
 router.post('/centres', requireRole(Role.ADMIN, Role.OPERATIONS), validateRequest({ body: createCentreSchema }), AdminController.createCentre);
 router.get('/centres/:id', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.getCentreById);
 router.get('/centres/:id/profile', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.getCentreProfile);
+router.get('/centres/:id/activity-logs', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.getCentreActivityLogs);
 router.put('/centres/:id', requireRole(Role.ADMIN, Role.OPERATIONS), validateRequest({ body: updateCentreSchema }), AdminController.updateCentre);
 router.patch(
   '/centres/:id/status',
@@ -130,7 +132,7 @@ router.post('/centres/:id/verify-document', requireRole(Role.ADMIN, Role.OPERATI
 router.post('/centres/:id/verify-bank', requireRole(Role.ADMIN, Role.OPERATIONS), AdminController.verifyBank);
 router.post('/centres/:id/approve', requireRole(Role.ADMIN), AdminController.approveApplication);
 router.post('/centres/:id/reject', requireRole(Role.ADMIN), AdminController.rejectApplication);
-router.post('/centres/:id/assign-auditor', requireRole(Role.ADMIN, Role.OPERATIONS), AdminController.assignAuditor);
+router.post('/centres/:id/assign-auditor', requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS), AdminController.assignAuditor);
 
 // Eligibility & Blacklist Oversight (Admin only)
 router.post(

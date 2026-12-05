@@ -1718,7 +1718,7 @@ export class CentreService {
   /**
    * Dedicated secure download endpoint for CentreMediaAsset (enforcing tenant ownership)
    */
-  static async getMediaAssetDownload(userId: string, callerRole: string, assetId: string) {
+  static async getMediaAssetDownload(userId: string, callerRole: string, assetId: string, callerEmail?: string) {
     const asset = await prisma.centreMediaAsset.findUnique({
       where: { id: assetId },
     });
@@ -1749,6 +1749,28 @@ export class CentreService {
       }
     }
 
+    if (callerRole !== 'CENTRE') {
+      try {
+        await prisma.auditLog.create({
+          data: {
+            userId,
+            userEmail: callerEmail || null,
+            action: 'ATTACHMENT_VIEWED',
+            entity: 'Centre',
+            entityId: asset.centreId,
+            details: {
+              assetId: asset.id,
+              fieldKey: asset.fieldKey,
+              fileName: asset.fileName,
+              viewerRole: callerRole,
+            },
+          },
+        });
+      } catch {
+        // Non-blocking audit log
+      }
+    }
+
     return {
       id: asset.id,
       fileName: asset.fileName,
@@ -1761,7 +1783,7 @@ export class CentreService {
   /**
    * Dedicated secure download endpoint for CentreDocument (enforcing tenant ownership)
    */
-  static async getDocumentDownload(userId: string, callerRole: string, docId: string) {
+  static async getDocumentDownload(userId: string, callerRole: string, docId: string, callerEmail?: string) {
     const doc = await prisma.centreDocument.findUnique({
       where: { id: docId },
     });
@@ -1774,6 +1796,28 @@ export class CentreService {
       const centre = await this.resolveCentreForUser(userId);
       if (!centre || centre.id !== doc.centreId) {
         throw new Error('Access denied: You do not have permission to download this document');
+      }
+    }
+
+    if (callerRole !== 'CENTRE') {
+      try {
+        await prisma.auditLog.create({
+          data: {
+            userId,
+            userEmail: callerEmail || null,
+            action: 'ATTACHMENT_DOWNLOADED',
+            entity: 'Centre',
+            entityId: doc.centreId,
+            details: {
+              documentId: doc.id,
+              documentType: doc.documentType,
+              fileName: doc.fileName,
+              viewerRole: callerRole,
+            },
+          },
+        });
+      } catch {
+        // Non-blocking audit log
       }
     }
 

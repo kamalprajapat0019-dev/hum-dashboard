@@ -3,6 +3,7 @@ import { Check, Clock, X, Eye } from 'lucide-react';
 
 export function DocsTab({
   docs,
+  canVerify = true,
   setPreviewDocUrl,
   setShowDocActionModal,
   setDocRemarks,
@@ -100,7 +101,7 @@ export function DocsTab({
                         </button>
                       )}
 
-                      {doc.status !== 'Verified' && (
+                      {canVerify && doc.status !== 'Verified' && (
                         <button
                           className="btn btn-xs btn-primary"
                           onClick={() => {
@@ -115,7 +116,7 @@ export function DocsTab({
                         </button>
                       )}
 
-                      {doc.status !== 'Rejected' && (
+                      {canVerify && doc.status !== 'Rejected' && (
                         <button
                           className="btn btn-xs btn-secondary"
                           onClick={() => {

@@ -77,6 +77,11 @@ router.get(
   AdminController.getCentresSummary
 );
 router.get(
+  '/auditors',
+  requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS),
+  AdminController.listActiveAuditors
+);
+router.get(
   '/list',
   requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS),
   validateRequest({ query: centreQuerySchema }),
@@ -91,6 +96,16 @@ router.get(
   '/:id/profile',
   requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS),
   AdminController.getCentreProfile
+);
+router.get(
+  '/:id/activity-logs',
+  requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS),
+  AdminController.getCentreActivityLogs
+);
+router.post(
+  '/:id/assign-auditor',
+  requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS),
+  AdminController.assignAuditor
 );
 
 export default router;

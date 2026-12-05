@@ -74,7 +74,8 @@ export class CentreController {
       const result = await CentreService.getMediaAssetDownload(
         req.user!.userId,
         req.user!.role,
-        assetId
+        assetId,
+        req.user!.email
       );
       sendSuccess(res, result);
     } catch (err: unknown) {
@@ -104,7 +105,8 @@ export class CentreController {
       const result = await CentreService.getDocumentDownload(
         req.user!.userId,
         req.user!.role,
-        docId
+        docId,
+        req.user!.email
       );
       sendSuccess(res, result);
     } catch (err: unknown) {

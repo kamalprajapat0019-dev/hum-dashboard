@@ -7,3 +7,4 @@ export { InviteModal } from './InviteModal';
 export { DocActionModal } from './DocActionModal';
 export { BankActionModal } from './BankActionModal';
 export { DocPreviewModal } from './DocPreviewModal';
+export { ActivityLogModal } from './ActivityLogModal';

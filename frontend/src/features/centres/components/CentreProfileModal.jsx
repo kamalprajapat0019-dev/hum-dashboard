@@ -36,6 +36,8 @@ export default function CentreProfileModal({
   const roleUpper = (currentUserRole || 'ADMIN').toUpperCase();
   const isPrivileged = roleUpper === 'ADMIN' || roleUpper === 'OPERATIONS' || currentUserRole === 'admin' || currentUserRole === 'operations_executive';
   const isAdmin = roleUpper === 'ADMIN' || currentUserRole === 'admin';
+  const isPm = roleUpper === 'PM' || currentUserRole === 'pm' || currentUserRole === 'project_manager';
+  const canAssignAuditor = isPrivileged || isPm;
 
   const [activeTab, setActiveTab] = useState('basic'); // basic | personnel | docs | building | power | safety | bank | history
   const [isEditing, setIsEditing] = useState(initialEditMode);
@@ -63,9 +65,6 @@ export default function CentreProfileModal({
   const [rejectReason, setRejectReason] = useState('');
 
   const [showAuditorModal, setShowAuditorModal] = useState(false);
-  const [selectedAuditorId, setSelectedAuditorId] = useState('');
-  const [auditDate, setAuditDate] = useState('');
-  const [auditRemarks, setAuditRemarks] = useState('');
 
   const [showDocActionModal, setShowDocActionModal] = useState(null); // { doc, action: 'verify' | 'reject' }
   const [docRemarks, setDocRemarks] = useState('');
@@ -141,28 +140,6 @@ export default function CentreProfileModal({
       onRefresh?.();
     } catch (err) {
       showNotification(err.message || 'Failed to reject application', 'error');
-    } finally {
-      setLoadingAction(false);
-    }
-  };
-
-  const handleAssignAuditor = async () => {
-    if (!selectedAuditorId.trim()) {
-      showNotification('Auditor ID is required.', 'error');
-      return;
-    }
-    try {
-      setLoadingAction(true);
-      await apiClient.post(ENDPOINTS.ADMIN.CENTRE_ASSIGN_AUDITOR(centre.id), {
-        auditorId: selectedAuditorId.trim(),
-        auditDate: auditDate ? new Date(auditDate).toISOString() : undefined,
-        remarks: auditRemarks || undefined,
-      });
-      showNotification('Verification Auditor assigned successfully!');
-      setShowAuditorModal(false);
-      onRefresh?.();
-    } catch (err) {
-      showNotification(err.message || 'Failed to assign auditor', 'error');
     } finally {
       setLoadingAction(false);
     }
@@ -284,7 +261,18 @@ export default function CentreProfileModal({
             gap: 16,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            {canAssignAuditor && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setShowAuditorModal(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
+                title="Assign Verification Auditor"
+              >
+                <UserCheck size={14} /> Assign Auditor
+              </button>
+            )}
             <div
               style={{
                 width: 44,
@@ -297,13 +285,14 @@ export default function CentreProfileModal({
                 justifyContent: 'center',
                 fontWeight: 700,
                 fontSize: '1.1rem',
+                flexShrink: 0,
               }}
             >
               {centre.centreName?.charAt(0) || 'C'}
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)' }}>
                   {centre.centreName}
                 </h3>
                 <span
@@ -323,6 +312,17 @@ export default function CentreProfileModal({
               </div>
               <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: 3 }}>
                 {centre.cityName ? `${centre.cityName}, ${centre.stateName || ''}` : 'Location unassigned'} • Declared Capacity: <strong>{capacity.examNodes || centre.totalNodes || 0} nodes</strong>
+                {centre.updatedAt && (
+                  <>
+                    {' '}• Last Updated:{' '}
+                    <strong>
+                      {new Date(centre.updatedAt).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </strong>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -360,16 +360,6 @@ export default function CentreProfileModal({
                 style={{ borderColor: '#fca5a5', color: '#dc2626', display: 'flex', alignItems: 'center', gap: 6 }}
               >
                 <AlertTriangle size={14} /> Reject
-              </button>
-            )}
-
-            {isPrivileged && (
-              <button
-                className="btn btn-sm btn-secondary"
-                onClick={() => setShowAuditorModal(true)}
-                style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-              >
-                <UserCheck size={14} /> Assign Auditor
               </button>
             )}
 
@@ -487,6 +477,7 @@ export default function CentreProfileModal({
           {activeTab === 'docs' && (
             <DocsTab
               docs={docs}
+              canVerify={isPrivileged}
               setPreviewDocUrl={setPreviewDocUrl}
               setShowDocActionModal={setShowDocActionModal}
               setDocRemarks={setDocRemarks}
@@ -525,6 +516,7 @@ export default function CentreProfileModal({
           {activeTab === 'bank' && (
             <BankTab
               bank={bank}
+              canVerify={isPrivileged}
               showFullAccount={showFullAccount}
               setShowFullAccount={setShowFullAccount}
               setPreviewDocUrl={setPreviewDocUrl}
@@ -579,14 +571,12 @@ export default function CentreProfileModal({
       <AuditorModal
         isOpen={showAuditorModal}
         onClose={() => setShowAuditorModal(false)}
-        auditorId={selectedAuditorId}
-        setAuditorId={setSelectedAuditorId}
-        auditDate={auditDate}
-        setAuditDate={setAuditDate}
-        remarks={auditRemarks}
-        setRemarks={setAuditRemarks}
-        onConfirm={handleAssignAuditor}
-        loading={loadingAction}
+        centre={centre}
+        currentUserRole={currentUserRole}
+        onSuccess={(_data, auditor) => {
+          showNotification(`Verification Auditor ${auditor?.name || ''} assigned successfully!`);
+          onRefresh?.();
+        }}
       />
 
       <DocActionModal

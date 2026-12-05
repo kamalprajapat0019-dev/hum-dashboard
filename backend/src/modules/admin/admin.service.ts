@@ -89,6 +89,8 @@ export class AdminService {
   static approveApplication = CentreAdminService.approveApplication;
   static rejectApplication = CentreAdminService.rejectApplication;
   static assignAuditor = CentreAdminService.assignAuditor;
+  static listActiveAuditors = CentreAdminService.listActiveAuditors;
+  static getCentreActivityLogs = CentreAdminService.getCentreActivityLogs;
   static blacklistCentre = CentreAdminService.blacklistCentre;
   static overrideEligibility = CentreAdminService.overrideEligibility;
 

@@ -355,7 +355,20 @@ export class AdminController {
 
   static async listCentres(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { page, limit, search, regionId, stateId, cityId, status, eligibilityStatus, clientId } = req.query as any;
+      const {
+        page,
+        limit,
+        search,
+        regionId,
+        stateId,
+        cityId,
+        centreCategory,
+        status,
+        eligibilityStatus,
+        clientId,
+        sortBy,
+        sortOrder,
+      } = req.query as any;
       const result = await AdminService.listCentres({
         page: page || 1,
         limit: limit || 20,
@@ -363,9 +376,12 @@ export class AdminController {
         regionId,
         stateId,
         cityId,
+        centreCategory,
         status,
         eligibilityStatus,
         clientId,
+        sortBy,
+        sortOrder,
       });
       sendSuccess(res, result.centres, 200, result.meta);
     } catch (err: unknown) {
@@ -513,16 +529,38 @@ export class AdminController {
     }
   }
 
+  static async listActiveAuditors(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const auditors = await AdminService.listActiveAuditors();
+      sendSuccess(res, auditors);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load active auditors';
+      sendError(res, 500, 'AUDITOR_LIST_ERROR', msg);
+    }
+  }
+
+  static async getCentreActivityLogs(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await AdminService.getCentreActivityLogs(req.params.id as string);
+      sendSuccess(res, data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load centre activity logs';
+      sendError(res, 404, 'ACTIVITY_LOGS_NOT_FOUND', msg);
+    }
+  }
+
   static async assignAuditor(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { auditorId, auditDate, remarks } = req.body;
+      const { auditorId, auditDate, remarks, priority, notifyAuditor } = req.body;
       const result = await AdminService.assignAuditor(
         req.params.id as string,
         auditorId,
         auditDate,
         remarks,
         req.user!.userId,
-        req.user!.email
+        req.user!.email,
+        priority,
+        notifyAuditor
       );
       sendSuccess(res, result);
     } catch (err: unknown) {

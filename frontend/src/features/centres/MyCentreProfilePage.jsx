@@ -55,16 +55,60 @@ export default function MyCentreProfilePage() {
   const [validationErrors, setValidationErrors] = useState({});
   const toastTimerRef = useRef(null);
   const docUploadQueueRef = useRef(Promise.resolve());
+  const pageRootRef = useRef(null);
 
   // Always scroll to top when switching between the 6 onboarding tabs / steps
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-    const scrollContainers = document.querySelectorAll('.main-content, .app-content, .dashboard-content, .page-wrapper');
-    scrollContainers.forEach((el) => {
-      el.scrollTop = 0;
+    if (document.activeElement instanceof HTMLButtonElement && pageRootRef.current?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+
+    const resetAllScrollPositions = () => {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+
+      // Reset every scrollable ancestor (e.g., .page-body in Dashboard layout)
+      let parent = pageRootRef.current;
+      while (parent) {
+        if (parent.scrollTop > 0) {
+          parent.scrollTop = 0;
+        }
+        parent = parent.parentElement;
+      }
+
+      // Reset named layout containers and any scrollable inner container
+      const scrollContainers = document.querySelectorAll(
+        '.page-body, .main-content, .app-content, .dashboard-content, .page-wrapper, .centre-profile-page'
+      );
+      scrollContainers.forEach((el) => {
+        el.scrollTop = 0;
+      });
+
+      if (pageRootRef.current) {
+        pageRootRef.current.querySelectorAll('*').forEach((el) => {
+          if (el.scrollTop > 0) {
+            el.scrollTop = 0;
+          }
+        });
+      }
+    };
+
+    resetAllScrollPositions();
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      resetAllScrollPositions();
+      raf2 = requestAnimationFrame(resetAllScrollPositions);
     });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
   }, [activeTab]);
 
   // ── Submodule 1: Basic Information (Zero pre-filled dummy data) ───────────
@@ -814,7 +858,7 @@ export default function MyCentreProfilePage() {
   const currentReview = getSubmoduleReview(currentSubmoduleKey);
 
   return (
-    <div className="centre-profile-page" style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 60 }}>
+    <div ref={pageRootRef} className="centre-profile-page" style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 60 }}>
       {/* ── Toast Feedback ── */}
       {toast && (
         <div

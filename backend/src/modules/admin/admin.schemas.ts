@@ -269,9 +269,15 @@ export const centreQuerySchema = paginationSchema.extend({
   regionId: z.string().optional(),
   stateId: z.string().optional(),
   cityId: z.string().optional(),
+  centreCategory: z.string().optional(),
   status: z.string().optional(),
   eligibilityStatus: z.string().optional(),
   clientId: z.string().optional(),
+  sortBy: z
+    .enum(['centreName', 'centreCode', 'actualNodes', 'examNodes', 'createdAt'])
+    .optional()
+    .default('createdAt'),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
 export const createCentreSchema = z.object({

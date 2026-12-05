@@ -10,11 +10,27 @@ export class CentreAdminService {
     regionId?: string;
     stateId?: string;
     cityId?: string;
+    centreCategory?: string;
     status?: string;
     eligibilityStatus?: string;
     clientId?: string;
+    sortBy?: 'centreName' | 'centreCode' | 'actualNodes' | 'examNodes' | 'createdAt';
+    sortOrder?: 'asc' | 'desc';
   }) {
-    const { page, limit, search, regionId, stateId, cityId, status, eligibilityStatus, clientId } = params;
+    const {
+      page,
+      limit,
+      search,
+      regionId,
+      stateId,
+      cityId,
+      centreCategory,
+      status,
+      eligibilityStatus,
+      clientId,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
+    } = params;
     const skip = (page - 1) * limit;
 
     const conditions: Prisma.CentreWhereInput[] = [];
@@ -27,6 +43,9 @@ export class CentreAdminService {
     }
     if (regionId && regionId !== 'All') {
       conditions.push({ regionId });
+    }
+    if (centreCategory && centreCategory !== 'All') {
+      conditions.push({ centreCategory });
     }
     if (stateId && stateId.trim()) {
       const s = stateId.trim();
@@ -60,6 +79,8 @@ export class CentreAdminService {
       conditions.push({
         OR: [
           { centreName: { contains: term } },
+          { officialEmail: { contains: term } },
+          { centreOfficialEmail: { contains: term } },
           { centreCode: { contains: term } },
           { eduCode: { contains: term } },
           { tcCode: { contains: term } },
@@ -70,12 +91,23 @@ export class CentreAdminService {
 
     const where: Prisma.CentreWhereInput = conditions.length > 0 ? { AND: conditions } : {};
 
+    const orderBy: Prisma.CentreOrderByWithRelationInput =
+      sortBy === 'centreName'
+        ? { centreName: sortOrder }
+        : sortBy === 'centreCode'
+          ? { centreCode: sortOrder }
+          : sortBy === 'actualNodes'
+            ? { capacity: { totalSystems: sortOrder } }
+            : sortBy === 'examNodes'
+              ? { capacity: { examNodes: sortOrder } }
+              : { createdAt: sortOrder };
+
     const [centres, total] = await Promise.all([
       prisma.centre.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         include: {
           capacity: true,
           contacts: { where: { isPrimary: true } },
@@ -248,23 +280,26 @@ export class CentreAdminService {
       counts[sg.centreStatus] = sg._count._all;
     }
 
-    // Card 1: All & Ready-for-Booking
-    // Card 2: Invited & Booked
-    // Card 3: Auditor Assigned & Audited
+    // FRD Sec. 3.1 Summary Cards:
+    // Card 1: All & Registered (plus readyForBooking for backward compatibility)
+    // Card 2: Audited & Centre Invited
+    // Card 3: Booked & Allocated
     // Card 4: Rejected & Blacklisted
     const all = totalCount;
+    const registered = counts['Registered'] || 0;
     const readyForBooking = (counts['Ready to Book'] || 0) + (counts['Approved'] || 0);
     const invited = counts['Invited'] || 0;
     const booked = counts['Booked'] || 0;
+    const allocated = counts['Allocated'] || 0;
     const auditorAssigned = counts['Auditor Assigned'] || 0;
     const audited = counts['Audited'] || 0;
     const rejected = counts['Rejected'] || 0;
     const blacklisted = activeBlacklists || (counts['Blacklisted'] || 0);
 
     return {
-      card1: { all, readyForBooking },
-      card2: { invited, booked },
-      card3: { auditorAssigned, audited },
+      card1: { all, registered, readyForBooking },
+      card2: { audited, invited, booked },
+      card3: { booked, allocated, auditorAssigned, audited },
       card4: { rejected, blacklisted },
       rawCounts: counts,
     };
@@ -688,6 +723,51 @@ export class CentreAdminService {
     return updated;
   }
 
+  // ── List Active Auditors for Assign Auditor Dropdown ──────────────────────
+  static async listActiveAuditors() {
+    return prisma.user.findMany({
+      where: {
+        role: Role.AUDITOR,
+        status: 'Active',
+      },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phoneNumber: true,
+      },
+    });
+  }
+
+  // ── Centre Activity Logs (Descending Order, Latest First) ─────────────────
+  static async getCentreActivityLogs(centreId: string) {
+    const centre = await prisma.centre.findUnique({
+      where: { id: centreId },
+      select: { id: true, centreCode: true, centreName: true },
+    });
+    if (!centre) throw new Error('Centre not found');
+
+    const logs = await prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { entity: 'Centre', entityId: centreId },
+          { entityId: centreId },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        user: { select: { name: true, email: true, role: true } },
+      },
+    });
+
+    return {
+      centre,
+      logs,
+    };
+  }
+
   // ── Assign Auditor to Centre ─────────────────────────────────────────────
   static async assignAuditor(
     centreId: string,
@@ -695,7 +775,9 @@ export class CentreAdminService {
     auditDate: string | undefined,
     remarks: string | undefined,
     adminUserId: string,
-    adminEmail: string
+    adminEmail: string,
+    priority: string = 'Medium',
+    notifyAuditor: boolean = true
   ) {
     const centre = await prisma.centre.findUnique({ where: { id: centreId } });
     if (!centre) throw new Error('Centre not found');
@@ -705,6 +787,11 @@ export class CentreAdminService {
 
     const firstProject = await prisma.project.findFirst({ select: { id: true } });
     if (!firstProject) throw new Error('At least one examination project must exist to assign an auditor');
+
+    const normPriority = ['Low', 'Medium', 'High', 'Critical'].includes(priority) ? priority : 'Medium';
+    const summaryText = remarks?.trim()
+      ? `[Priority: ${normPriority}] ${remarks.trim()}`
+      : `[Priority: ${normPriority}]`;
 
     const result = await prisma.$transaction(async (tx) => {
       const assignmentCode = `AUD-${Date.now().toString().slice(-6)}`;
@@ -716,7 +803,7 @@ export class CentreAdminService {
           auditorId,
           auditDate: auditDate ? new Date(auditDate) : new Date(),
           status: 'Assigned',
-          findingsSummary: remarks || null,
+          findingsSummary: summaryText,
         },
       });
 
@@ -732,22 +819,22 @@ export class CentreAdminService {
           action: 'AUDITOR_ASSIGNED',
           entity: 'Centre',
           entityId: centreId,
-          details: { auditorId, auditorName: auditor.name, assignmentCode },
+          details: {
+            auditorId,
+            auditorName: auditor.name,
+            auditorEmail: auditor.email,
+            assignmentCode,
+            priority: normPriority,
+            notifyAuditor,
+            remarks: remarks || null,
+          },
         },
       });
 
       return { assignment, centre: updated };
     });
 
-    await Promise.all([
-      NotificationService.notifyUser({
-        userId: auditorId,
-        category: 'ONBOARDING',
-        title: 'New Centre Audit Assigned',
-        message: `You have been assigned to audit ${centre.centreName} (${centre.centreCode}).`,
-        actionUrl: '/auditor/audits',
-        entityId: result.assignment.id,
-      }),
+    const notifications: Promise<void>[] = [
       NotificationService.notifyCentreUsers({
         centreId,
         category: 'ONBOARDING',
@@ -756,7 +843,22 @@ export class CentreAdminService {
         actionUrl: '/centre/profile',
         entityId: centreId,
       }),
-    ]);
+    ];
+
+    if (notifyAuditor !== false) {
+      notifications.push(
+        NotificationService.notifyUser({
+          userId: auditorId,
+          category: 'ONBOARDING',
+          title: `New Centre Audit Assigned (${normPriority} Priority)`,
+          message: `You have been assigned to audit ${centre.centreName} (${centre.centreCode}).`,
+          actionUrl: '/auditor/audits',
+          entityId: result.assignment.id,
+        })
+      );
+    }
+
+    await Promise.all(notifications);
 
     return result;
   }

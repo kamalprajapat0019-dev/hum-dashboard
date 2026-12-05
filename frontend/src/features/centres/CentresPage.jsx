@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Building2, Search, Filter, Eye, MapPin, RefreshCw, Download,
   CheckCircle2, Clock, AlertTriangle, ShieldCheck, X, Check,
-  AlertCircle, Loader2, ChevronLeft, ChevronRight, UserCheck, Ban, Edit, Send
+  AlertCircle, Loader2, ChevronLeft, ChevronRight, UserCheck, Ban, Edit, Send,
+  History, ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
@@ -13,6 +14,8 @@ import { StatusBadge, ActionGroup, ViewAction, EditAction } from '@/components/c
 import CentreProfileModal from './components/CentreProfileModal';
 import SendSignUpLinkModal from './components/profile-dialogs/SendSignUpLinkModal';
 import SignUpInvitesModal from './components/profile-dialogs/SignUpInvitesModal';
+import { AuditorModal } from './components/profile-dialogs/AuditorModal';
+import { ActivityLogModal } from './components/profile-dialogs/ActivityLogModal';
 
 const STATUS_OPTIONS = [
   'All',
@@ -30,6 +33,16 @@ const STATUS_OPTIONS = [
 ];
 
 const REGION_OPTIONS = ['All', 'North', 'South', 'East', 'West', 'Central', 'North-East'];
+const CATEGORY_OPTIONS = [
+  'All',
+  'College',
+  'School',
+  'University',
+  'Government Institution',
+  'Private Educational Institution',
+  'Dedicated Examination Centre',
+  'Other',
+];
 
 export default function CentresPage() {
   const { user } = useAuth();
@@ -58,22 +71,28 @@ export default function CentresPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [clientFilter, setClientFilter] = useState('');
   const [regionFilter, setRegionFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [stateFilter, setStateFilter] = useState('');
   const [debouncedState, setDebouncedState] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [debouncedCity, setDebouncedCity] = useState('');
+  const [sortBy, setSortBy] = useState('createdAt');
+  const [sortOrder, setSortOrder] = useState('desc');
+  const [exporting, setExporting] = useState(false);
 
-  // Status Summary Cards (PDF Section 1.1)
+  // Status Summary Cards (FRD Sec. 3.1)
   const [summary, setSummary] = useState({
-    card1: { all: 0, readyForBooking: 0 },
-    card2: { invited: 0, booked: 0 },
-    card3: { auditorAssigned: 0, audited: 0 },
+    card1: { all: 0, registered: 0, readyForBooking: 0 },
+    card2: { audited: 0, invited: 0, booked: 0 },
+    card3: { booked: 0, allocated: 0, auditorAssigned: 0, audited: 0 },
     card4: { rejected: 0, blacklisted: 0 },
   });
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [showSendSignUpModal, setShowSendSignUpModal] = useState(false);
   const [showInvitesModal, setShowInvitesModal] = useState(false);
+  const [auditorTargetCentre, setAuditorTargetCentre] = useState(null);
+  const [activityLogCentre, setActivityLogCentre] = useState(null);
 
   // Centre Profile Modal
   const [selectedCentreProfile, setSelectedCentreProfile] = useState(null);
@@ -139,10 +158,13 @@ export default function CentresPage() {
           limit,
           search: debouncedSearch.trim() || undefined,
           regionId: regionFilter !== 'All' ? regionFilter : undefined,
+          centreCategory: categoryFilter !== 'All' ? categoryFilter : undefined,
           status: statusFilter !== 'All' ? statusFilter : undefined,
           stateId: debouncedState.trim() || undefined,
           cityId: debouncedCity.trim() || undefined,
           clientId: clientFilter || undefined,
+          sortBy,
+          sortOrder,
         },
       });
 
@@ -162,7 +184,7 @@ export default function CentresPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, debouncedSearch, regionFilter, statusFilter, debouncedState, debouncedCity, clientFilter, userRoleNormalized]);
+  }, [page, limit, debouncedSearch, regionFilter, categoryFilter, statusFilter, debouncedState, debouncedCity, clientFilter, sortBy, sortOrder, userRoleNormalized]);
 
   useEffect(() => {
     loadSummary();
@@ -202,29 +224,86 @@ export default function CentresPage() {
     return clients?.find((c) => c.id === clientFilter) || null;
   }, [clients, clientFilter]);
 
-  // Export to CSV
-  const handleExport = () => {
-    if (centres.length === 0) return;
-    const headers = ['S. No.', 'Centre ID', 'Centre Name', 'Region', 'State', 'City', 'Total Nodes', 'Status'];
-    const rows = centres.map((c, idx) => [
-      ((page - 1) * limit) + idx + 1,
-      `"${c.centreCode || c.centre_id || ''}"`,
-      `"${c.centreName || c.centre_name || ''}"`,
-      `"${c.regionId || 'North'}"`,
-      `"${c.stateName || ''}"`,
-      `"${c.cityName || ''}"`,
-      c.capacity?.examNodes || c.totalNodes || 0,
-      `"${c.centreStatus || c.centre_status || 'Draft'}"`,
-    ]);
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder(field === 'createdAt' ? 'desc' : 'asc');
+    }
+    setPage(1);
+  };
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `OEMP_Centre_Master_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const renderSortIcon = (field) => {
+    if (sortBy !== field) return <ArrowUpDown size={12} style={{ opacity: 0.4 }} />;
+    return sortOrder === 'asc' ? <ArrowUp size={12} color="#1e40af" /> : <ArrowDown size={12} color="#1e40af" />;
+  };
+
+  // Export filtered list to CSV (FRD Sec. 3.5)
+  const handleExport = async () => {
+    if (totalRecords === 0 && centres.length === 0) return;
+    setExporting(true);
+    try {
+      const listEndpoint = userRoleNormalized === ROLES.ADMIN
+        ? ENDPOINTS.ADMIN.CENTRES
+        : (ENDPOINTS.CENTRE_PORTAL?.LIST || '/centre/list');
+      const res = await apiClient.get(listEndpoint, {
+        params: {
+          page: 1,
+          limit: 100,
+          search: debouncedSearch.trim() || undefined,
+          regionId: regionFilter !== 'All' ? regionFilter : undefined,
+          centreCategory: categoryFilter !== 'All' ? categoryFilter : undefined,
+          status: statusFilter !== 'All' ? statusFilter : undefined,
+          stateId: debouncedState.trim() || undefined,
+          cityId: debouncedCity.trim() || undefined,
+          clientId: clientFilter || undefined,
+          sortBy,
+          sortOrder,
+        },
+      });
+      const exportRows = res?.success && Array.isArray(res.data) ? res.data : centres;
+      if (exportRows.length === 0) return;
+
+      const headers = [
+        'Centre ID',
+        'Centre Name',
+        'Centre Category',
+        'Region',
+        'State',
+        'City',
+        'Actual Nodes',
+        'Exam Nodes',
+        'Registration Date',
+        'Status',
+      ];
+      const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const rows = exportRows.map((c) => [
+        csvEscape(c.centreCode || c.centre_id || ''),
+        csvEscape(c.centreName || c.centre_name || ''),
+        csvEscape(c.centreCategory ? `${c.centreCategory}${c.customCentreCategory ? ` (${c.customCentreCategory})` : ''}` : ''),
+        csvEscape(c.regionId || ''),
+        csvEscape(c.stateName || ''),
+        csvEscape(c.cityName || ''),
+        c.capacity?.totalSystems ?? c.actualNodes ?? 0,
+        c.capacity?.examNodes ?? c.examNodes ?? c.totalNodes ?? 0,
+        csvEscape(c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-IN') : ''),
+        csvEscape(c.centreStatus || c.centre_status || 'Draft'),
+      ]);
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `OEMP_Centre_Master_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      showToast(err?.message || 'Failed to export filtered centre list.', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -260,10 +339,10 @@ export default function CentresPage() {
             <button
               className="btn btn-secondary btn-sm"
               onClick={handleExport}
-              disabled={centres.length === 0}
-              title="Export Listing to CSV"
+              disabled={centres.length === 0 || exporting}
+              title="Export Filtered Listing to CSV"
             >
-              <Download size={13} /> Export
+              <Download size={13} /> {exporting ? 'Exporting...' : 'Export'}
             </button>
             {(canEdit || userRoleNormalized === ROLES.PM || user?.role === 'PM') && (
               <>
@@ -298,7 +377,7 @@ export default function CentresPage() {
           marginBottom: 24,
         }}
       >
-        {/* Card 1: All & Ready-for-Booking */}
+        {/* Card 1: All & Registered */}
         <div
           className="card"
           style={{
@@ -310,25 +389,25 @@ export default function CentresPage() {
           }}
         >
           <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            ONBOARDING & BOOKING
+            CENTRE ONBOARDING
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
             <div>
-              <div style={{ fontSize: '0.8125rem', color: '#475569' }}>All Centres</div>
+              <div style={{ fontSize: '0.8125rem', color: '#475569' }}>All</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card1.all}
+                {loadingSummary ? '...' : (summary.card1?.all ?? 0)}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.8125rem', color: '#166534', fontWeight: 500 }}>Ready-for-Booking</div>
+              <div style={{ fontSize: '0.8125rem', color: '#166534', fontWeight: 500 }}>Registered</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#16a34a', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card1.readyForBooking}
+                {loadingSummary ? '...' : (summary.card1?.registered ?? summary.rawCounts?.Registered ?? 0)}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Card 2: Invited & Booked */}
+        {/* Card 2: Audited & Centre Invited */}
         <div
           className="card"
           style={{
@@ -340,49 +419,49 @@ export default function CentresPage() {
           }}
         >
           <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            DEMAND PIPELINE
+            AUDIT &amp; INVITATIONS
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
             <div>
-              <div style={{ fontSize: '0.8125rem', color: '#475569' }}>Invited</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#0284c7', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card2.invited}
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.8125rem', color: '#1e40af', fontWeight: 500 }}>Booked</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#2563eb', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card2.booked}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Auditor Assigned & Audited */}
-        <div
-          className="card"
-          style={{
-            padding: '16px 20px',
-            background: 'var(--color-bg-card, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            borderRadius: '10px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          }}
-        >
-          <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            VERIFICATION & AUDIT
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
-            <div>
-              <div style={{ fontSize: '0.8125rem', color: '#d97706' }}>Auditor Assigned</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#d97706', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card3.auditorAssigned}
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '0.8125rem', color: '#7c3aed', fontWeight: 500 }}>Audited</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#7c3aed', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card3.audited}
+                {loadingSummary ? '...' : (summary.card2?.audited ?? summary.card3?.audited ?? 0)}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#0284c7', fontWeight: 500 }}>Centre Invited</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#0284c7', lineHeight: 1.2 }}>
+                {loadingSummary ? '...' : (summary.card2?.invited ?? 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Booked & Allocated */}
+        <div
+          className="card"
+          style={{
+            padding: '16px 20px',
+            background: 'var(--color-bg-card, #ffffff)',
+            border: '1px solid var(--border-color, #e2e8f0)',
+            borderRadius: '10px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          }}
+        >
+          <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            BOOKING &amp; ALLOCATION
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
+            <div>
+              <div style={{ fontSize: '0.8125rem', color: '#1e40af', fontWeight: 500 }}>Booked</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#2563eb', lineHeight: 1.2 }}>
+                {loadingSummary ? '...' : (summary.card3?.booked ?? summary.card2?.booked ?? 0)}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#0d9488', fontWeight: 500 }}>Allocated</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#0d9488', lineHeight: 1.2 }}>
+                {loadingSummary ? '...' : (summary.card3?.allocated ?? summary.rawCounts?.Allocated ?? 0)}
               </div>
             </div>
           </div>
@@ -400,19 +479,19 @@ export default function CentresPage() {
           }}
         >
           <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            EXCEPTIONS & RISK
+            EXCEPTIONS &amp; RISK
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
             <div>
               <div style={{ fontSize: '0.8125rem', color: '#dc2626' }}>Rejected</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#dc2626', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card4.rejected}
+                {loadingSummary ? '...' : (summary.card4?.rejected ?? 0)}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '0.8125rem', color: '#991b1b', fontWeight: 500 }}>Blacklisted</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#991b1b', lineHeight: 1.2 }}>
-                {loadingSummary ? '...' : summary.card4.blacklisted}
+                {loadingSummary ? '...' : (summary.card4?.blacklisted ?? 0)}
               </div>
             </div>
           </div>
@@ -486,7 +565,7 @@ export default function CentresPage() {
                 type="text"
                 className="form-control"
                 style={{ paddingLeft: 36, height: 38 }}
-                placeholder="Search ID, Name, City..."
+                placeholder="Search Centre Name, Official Email, or ID..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -527,6 +606,26 @@ export default function CentresPage() {
                 {REGION_OPTIONS.filter((r) => r !== 'All').map((r) => (
                   <option key={r} value={r}>
                     {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Centre Category Filter */}
+            <div style={{ minWidth: 145 }}>
+              <select
+                className="form-control"
+                style={{ height: 38 }}
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="All">All Categories</option>
+                {CATEGORY_OPTIONS.filter((cat) => cat !== 'All').map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
                   </option>
                 ))}
               </select>
@@ -577,7 +676,7 @@ export default function CentresPage() {
             </div>
 
             {/* Reset Filters (Resets only local Centre Master table filters) */}
-            {(search || clientFilter || regionFilter !== 'All' || statusFilter !== 'All' || stateFilter || cityFilter) && (
+            {(search || clientFilter || regionFilter !== 'All' || categoryFilter !== 'All' || statusFilter !== 'All' || stateFilter || cityFilter) && (
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => {
@@ -585,6 +684,7 @@ export default function CentresPage() {
                   setDebouncedSearch('');
                   setClientFilter('');
                   setRegionFilter('All');
+                  setCategoryFilter('All');
                   setStatusFilter('All');
                   setStateFilter('');
                   setDebouncedState('');
@@ -608,13 +708,35 @@ export default function CentresPage() {
           <table className="table" style={{ marginBottom: 0 }}>
             <thead>
               <tr>
-                <th style={{ width: 60 }}>S. No.</th>
-                <th>Centre ID</th>
-                <th>Centre Name</th>
+                <th style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => handleSort('centreCode')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Centre ID {renderSortIcon('centreCode')}
+                  </span>
+                </th>
+                <th style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => handleSort('centreName')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Centre Name {renderSortIcon('centreName')}
+                  </span>
+                </th>
+                <th>Centre Category</th>
                 <th>Region</th>
                 <th>State</th>
                 <th>City</th>
-                <th style={{ textAlign: 'right' }}>Total Nodes</th>
+                <th style={{ textAlign: 'right', cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => handleSort('actualNodes')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Actual Nodes {renderSortIcon('actualNodes')}
+                  </span>
+                </th>
+                <th style={{ textAlign: 'right', cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => handleSort('examNodes')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Exam Nodes {renderSortIcon('examNodes')}
+                  </span>
+                </th>
+                <th style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => handleSort('createdAt')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Registration Date {renderSortIcon('createdAt')}
+                  </span>
+                </th>
                 <th>Status</th>
                 <th style={{ textAlign: 'center', minWidth: 160 }}>Actions</th>
               </tr>
@@ -622,18 +744,18 @@ export default function CentresPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
                     <Loader2 className="animate-spin" size={24} style={{ margin: '0 auto 8px', display: 'block' }} />
                     Loading centre records from MySQL database...
                   </td>
                 </tr>
               ) : centres.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>
                     <Building2 size={36} style={{ margin: '0 auto 12px', opacity: 0.4, display: 'block' }} />
                     <div style={{ fontWeight: 600, fontSize: '1rem', color: '#334155' }}>No Centre Records Found</div>
                     <div style={{ fontSize: '0.875rem', marginTop: 4 }}>
-                      {debouncedSearch || statusFilter !== 'All'
+                      {debouncedSearch || statusFilter !== 'All' || categoryFilter !== 'All'
                         ? 'Try clearing search filters to see all examination centres.'
                         : 'New centres will appear here once submitted by Centre Users through the Centre Portal.'}
                     </div>
@@ -641,12 +763,14 @@ export default function CentresPage() {
                 </tr>
               ) : (
                 centres.map((c, idx) => {
-                  const serialNumber = (page - 1) * limit + idx + 1;
-                  const totalNodes = c.capacity?.examNodes || c.totalNodes || 0;
+                  const actualNodesVal = c.capacity?.totalSystems ?? c.actualNodes ?? 0;
+                  const examNodesVal = c.capacity?.examNodes ?? c.examNodes ?? c.totalNodes ?? 0;
+                  const regDateStr = c.createdAt
+                    ? new Date(c.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : '—';
 
                   return (
                     <tr key={c.id || idx} style={{ transition: 'background 0.15s ease' }}>
-                      <td style={{ fontWeight: 500, color: 'var(--text-muted)' }}>{serialNumber}</td>
                       <td>
                         <span
                           style={{
@@ -663,17 +787,27 @@ export default function CentresPage() {
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: '#0f172a' }}>{c.centreName || c.centre_name}</div>
-                        {c.centreAddress && (
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {c.centreAddress}
+                        {(c.centreOfficialEmail || c.officialEmail) && (
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {c.centreOfficialEmail || c.officialEmail}
                           </div>
                         )}
                       </td>
-                      <td>{c.regionId || 'North'}</td>
+                      <td>
+                        {c.centreCategory || '—'}
+                        {c.customCentreCategory ? ` (${c.customCentreCategory})` : ''}
+                      </td>
+                      <td>{c.regionId || '—'}</td>
                       <td>{c.stateName || '—'}</td>
                       <td>{c.cityName || '—'}</td>
                       <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        {Number(totalNodes).toLocaleString()}
+                        {Number(actualNodesVal).toLocaleString()}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: '#0d9488' }}>
+                        {Number(examNodesVal).toLocaleString()}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.8125rem', color: '#475569' }}>
+                        {regDateStr}
                       </td>
                       <td>
                         <StatusBadge status={c.centreStatus || c.centre_status || 'Draft'} />
@@ -685,6 +819,28 @@ export default function CentresPage() {
                             tooltip={loadingCentreId === c.id ? 'Loading profile...' : 'View Complete Centre Profile'}
                             disabled={loadingProfile}
                           />
+                          {(canEdit || userRoleNormalized === ROLES.PM || user?.role === 'PM') && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-ghost"
+                                onClick={() => setAuditorTargetCentre(c)}
+                                title="Assign Auditor"
+                                style={{ padding: '4px 6px', color: '#1e40af' }}
+                              >
+                                <UserCheck size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-ghost"
+                                onClick={() => setActivityLogCentre(c)}
+                                title="View Activity Log"
+                                style={{ padding: '4px 6px', color: '#475569' }}
+                              >
+                                <History size={14} />
+                              </button>
+                            </>
+                          )}
                           {canEdit && (
                             <EditAction
                               onClick={() => handleViewProfile(c.id, true)}
@@ -854,6 +1010,27 @@ export default function CentresPage() {
       <SignUpInvitesModal
         isOpen={showInvitesModal}
         onClose={() => setShowInvitesModal(false)}
+      />
+
+      {/* ── FRD Sec. 3.4: Assign Auditor Modal ── */}
+      <AuditorModal
+        isOpen={Boolean(auditorTargetCentre)}
+        onClose={() => setAuditorTargetCentre(null)}
+        centre={auditorTargetCentre}
+        currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
+        onSuccess={(_data, auditor) => {
+          showToast(`Auditor ${auditor?.name || ''} assigned to ${auditorTargetCentre?.centreName || 'centre'}.`);
+          loadSummary();
+          loadCentres();
+        }}
+      />
+
+      {/* ── FRD Sec. 3.4: Centre Activity Log Modal ── */}
+      <ActivityLogModal
+        isOpen={Boolean(activityLogCentre)}
+        onClose={() => setActivityLogCentre(null)}
+        centre={activityLogCentre}
+        currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
       />
     </div>
   );

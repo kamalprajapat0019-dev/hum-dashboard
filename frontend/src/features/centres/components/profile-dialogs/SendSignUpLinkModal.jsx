@@ -107,10 +107,10 @@ export function SendSignUpLinkModal({
             </div>
             <div>
               <h3 className="modal-title" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
-                Send Sign-Up Link (FRD Sec. 4.1)
+                Send Sign-Up Link (Assessinfra Technology Pvt. Ltd.)
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Generates a secure 72-hour registration link for Centre Users
+                Dispatches the same 72-hour registration link via Email &amp; WhatsApp
               </span>
             </div>
           </div>
@@ -306,7 +306,7 @@ export function SendSignUpLinkModal({
               <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '0.75rem', color: '#475569', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Clock size={16} color="#2563eb" style={{ flexShrink: 0 }} />
                 <span>
-                  Per <strong>FRD Section 4.1</strong>, the generated sign-up link expires after <strong>72 hours</strong> and blocks duplicate or unauthorized re-use.
+                  Dispatched on behalf of <strong>Assessinfra Technology Pvt. Ltd.</strong> — the same 72-hour sign-up link is sent to both Email and WhatsApp, and each channel&apos;s delivery status is tracked separately.
                 </span>
               </div>
             </div>

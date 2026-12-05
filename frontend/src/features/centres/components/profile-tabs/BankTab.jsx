@@ -3,6 +3,7 @@ import { Eye, EyeOff, Check, X, FileText } from 'lucide-react';
 
 export function BankTab({
   bank,
+  canVerify = true,
   showFullAccount,
   setShowFullAccount,
   setPreviewDocUrl,
@@ -19,7 +20,7 @@ export function BankTab({
             Official account used for payment dispatches, venue advances, and balance settlements.
           </p>
         </div>
-        {bank.accountNumber && (
+        {canVerify && bank.accountNumber && (
           <div style={{ display: 'flex', gap: 8 }}>
             {(bank.verificationStatus || bank.status) !== 'Verified' && (
               <button

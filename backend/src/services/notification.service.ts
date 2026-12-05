@@ -292,30 +292,30 @@ export class NotificationService {
         },
       });
 
-      const subject = `Invitation to Register on OECM Portal — 72-Hour Sign-Up Link`;
+      const subject = `Assessinfra Technology Pvt. Ltd. — OECM Portal 72-Hour Sign-Up Link`;
       const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>OECM Portal Registration Invitation</title>
+  <title>Assessinfra Technology Pvt. Ltd. — OECM Portal Registration</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
     <tr>
       <td style="background: #1e40af; padding: 24px 32px; text-align: left;">
-        <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em;">OECM Portal</h1>
-        <p style="color: #bfdbfe; margin: 4px 0 0; font-size: 13px;">Operations & Examination Management Portal</p>
+        <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em;">Assessinfra Technology Pvt. Ltd.</h1>
+        <p style="color: #bfdbfe; margin: 4px 0 0; font-size: 13px;">OECM Portal — Operations & Examination Management</p>
       </td>
     </tr>
     <tr>
       <td style="padding: 32px;">
         <h2 style="font-size: 18px; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Dear ${centreName},</h2>
         <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 20px;">
-          You have been invited by the Examination Operations Team to register your centre on the official <strong>OECM Examination Portal</strong>.
+          Greetings from <strong>Assessinfra Technology Pvt. Ltd.</strong> You have been invited to register your examination centre on the official <strong>OECM Portal</strong>.
         </p>
         <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 24px;">
-          Please click the button below to complete your registration, setup your password, and verify your account via OTP:
+          Please click the button below to complete your centre sign-up, set your password, and verify your Email &amp; WhatsApp OTP:
         </p>
         <div style="text-align: center; margin: 30px 0;">
           <a href="${fullUrl}" style="background-color: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);">
@@ -324,7 +324,7 @@ export class NotificationService {
         </div>
         <div style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin: 24px 0;">
           <p style="margin: 0; font-size: 13px; color: #92400e; line-height: 1.5;">
-            <strong>Notice (FRD Sec. 4.1):</strong> This registration link is unique and strictly valid for <strong>72 hours</strong>. It will expire automatically on <strong>${expiresAtStr}</strong>.
+            <strong>Validity Notice:</strong> This sign-up link is unique, single-use, and valid for <strong>72 hours</strong> only (expires on <strong>${expiresAtStr}</strong>).
           </p>
         </div>
         <p style="font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 24px;">
@@ -335,27 +335,27 @@ export class NotificationService {
     </tr>
     <tr>
       <td style="background-color: #f8fafc; padding: 18px 32px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #94a3b8; text-align: center;">
-        OECM Portal &bull; Automated Dispatch Notification &bull; Do not reply to this email
+        Assessinfra Technology Pvt. Ltd. &bull; OECM Portal &bull; Automated Dispatch Notification
       </td>
     </tr>
   </table>
 </body>
 </html>`;
 
-      const text = `OECM Examination Portal - 72-Hour Sign-Up Link
+      const text = `Assessinfra Technology Pvt. Ltd. — OECM Portal 72-Hour Sign-Up Link
 
 Dear ${centreName},
 
-You have been invited by the Examination Operations Team to register your centre on the OECM Examination Management Portal.
+Greetings from Assessinfra Technology Pvt. Ltd. You have been invited to register your examination centre on the OECM Portal.
 
 Complete your registration using this link:
 ${fullUrl}
 
-NOTICE: This link is strictly valid for 72 hours and will expire on ${expiresAtStr}.
-An OTP will be verified upon registration before first login.
+VALIDITY NOTICE: This sign-up link is valid for 72 hours only and will expire on ${expiresAtStr}.
+Please complete your registration and OTP verification promptly.
 
-Best regards,
-OECM Examination Operations Team`;
+Regards,
+Assessinfra Technology Pvt. Ltd. — OECM Operations Team`;
 
       const info = await transporter.sendMail({
         from: env.SMTP_FROM,
@@ -396,15 +396,15 @@ OECM Examination Operations Team`;
   }): Promise<DispatchChannelResult> {
     const { to, centreName, fullUrl, expiresAtStr } = params;
 
-    const messageText = `*OECM Examination Portal*
+    const messageText = `*Assessinfra Technology Pvt. Ltd. — OECM Portal*
 
 Dear *${centreName}*,
-You have been invited by the Examination Operations Team to complete centre onboarding.
+Greetings from *Assessinfra Technology Pvt. Ltd.* You have been invited to register your examination centre on the OECM Portal.
 
 🔗 *72-Hour Sign-Up Link:*
 ${fullUrl}
 
-⚠️ *Notice (FRD Sec. 4.1):* This secure link is single-use and expires in 72 hours on *${expiresAtStr}*.
+⚠️ *Validity Notice:* This secure link is single-use and valid for *72 hours* only (expires on *${expiresAtStr}*).
 Complete your registration and OTP verification promptly.`;
 
     // 1. Meta WhatsApp Cloud API
