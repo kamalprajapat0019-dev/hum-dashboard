@@ -59,6 +59,31 @@ export const resendInviteOtpSchema = z.object({
   otpType: z.enum(['EMAIL', 'MOBILE']),
 });
 
+export const updateMyProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters long').max(120),
+  phoneNumber: z.string().trim().max(20, 'Phone number is too long').optional().nullable(),
+});
+
+export const changeMyPasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z
+      .string()
+      .min(8, 'New password must be at least 8 characters long'),
+    confirmPassword: z.string().min(8, 'Confirm password is required'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'New password and confirm password must match',
+    path: ['confirmPassword'],
+  });
+
+export const submitSupportQuerySchema = z.object({
+  subject: z.string().trim().min(3, 'Subject must be at least 3 characters').max(160),
+  category: z.string().trim().min(2, 'Category is required').max(60),
+  priority: z.enum(['Low', 'Medium', 'High', 'Critical']).default('Medium'),
+  message: z.string().trim().min(10, 'Please describe your query in at least 10 characters').max(2000),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ValidateInviteInput = z.infer<typeof validateInviteSchema>;
 export type RegisterFromInviteInput = z.infer<typeof registerFromInviteSchema>;

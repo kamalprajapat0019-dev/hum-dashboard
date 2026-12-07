@@ -46,6 +46,53 @@ export class AuthController {
     }
   }
 
+  static async updateMe(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        sendError(res, 401, 'UNAUTHORIZED', 'Not authenticated');
+        return;
+      }
+      const updated = await AuthService.updateMyProfile(req.user.userId, req.body);
+      sendSuccess(res, updated, 200, { message: 'Profile updated successfully' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update profile';
+      sendError(res, 400, 'PROFILE_UPDATE_FAILED', msg);
+    }
+  }
+
+  static async changePassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        sendError(res, 401, 'UNAUTHORIZED', 'Not authenticated');
+        return;
+      }
+      const result = await AuthService.changeMyPassword(req.user.userId, req.body);
+      sendSuccess(res, result, 200, { message: 'Password updated successfully' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to change password';
+      sendError(res, 400, 'PASSWORD_CHANGE_FAILED', msg);
+    }
+  }
+
+  static async submitSupportTicket(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        sendError(res, 401, 'UNAUTHORIZED', 'Not authenticated');
+        return;
+      }
+      const result = await AuthService.submitSupportTicket(
+        req.user.userId,
+        req.user.email,
+        req.user.role,
+        req.body
+      );
+      sendSuccess(res, result, 201, { message: 'Support query submitted successfully' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to submit support query';
+      sendError(res, 400, 'SUPPORT_TICKET_FAILED', msg);
+    }
+  }
+
   static async logout(_req: AuthenticatedRequest, res: Response): Promise<void> {
     sendSuccess(res, { message: 'Logged out successfully' });
   }

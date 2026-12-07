@@ -149,6 +149,7 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        phoneNumber: true,
         role: true,
         avatar: true,
         status: true,
@@ -165,6 +166,116 @@ export class AuthService {
     return {
       ...user,
       avatar: user.avatar || (user.name ? user.name.split(' ').map((n: string) => n[0]).join('') : 'U'),
+    };
+  }
+
+  static async updateMyProfile(
+    userId: string,
+    data: { name: string; phoneNumber?: string | null }
+  ) {
+    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      throw new Error('User account not found');
+    }
+
+    const cleanName = data.name.trim();
+    const cleanPhone = data.phoneNumber !== undefined ? (data.phoneNumber?.trim() || null) : existing.phoneNumber;
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: cleanName,
+        phoneNumber: cleanPhone,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        userEmail: existing.email,
+        action: 'PROFILE_UPDATED',
+        entity: 'User',
+        entityId: userId,
+        details: { name: cleanName, phoneNumber: cleanPhone, role: existing.role },
+      },
+    });
+
+    return this.getMe(userId);
+  }
+
+  static async changeMyPassword(
+    userId: string,
+    data: { currentPassword: string; newPassword: string }
+  ) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User account not found');
+    }
+
+    const isValid = await verifyPassword(data.currentPassword, user.passwordHash);
+    if (!isValid) {
+      throw new Error('Current password is incorrect');
+    }
+
+    const newHash = await hashPassword(data.newPassword);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newHash },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        userEmail: user.email,
+        action: 'PASSWORD_CHANGED',
+        entity: 'User',
+        entityId: userId,
+        details: { role: user.role },
+      },
+    });
+
+    return { updated: true };
+  }
+
+  static async submitSupportTicket(
+    userId: string,
+    userEmail: string,
+    userRole: string,
+    data: { subject: string; category: string; priority: string; message: string }
+  ) {
+    const ticketId = `TKT-${Date.now().toString().slice(-6)}`;
+
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        userEmail,
+        action: 'SUPPORT_TICKET_SUBMITTED',
+        entity: 'SupportTicket',
+        entityId: ticketId,
+        details: {
+          ticketId,
+          role: userRole,
+          category: data.category,
+          priority: data.priority,
+          subject: data.subject,
+          message: data.message,
+        },
+      },
+    });
+
+    await InAppNotificationService.notifyRole({
+      roles: [Role.ADMIN],
+      category: 'SUPPORT',
+      title: `New Support Query (${ticketId})`,
+      message: `${userEmail} (${userRole}) submitted [${data.priority}]: ${data.subject}`,
+      actionUrl: '/help-support',
+      entityId: ticketId,
+    });
+
+    return {
+      ticketId,
+      status: 'Submitted',
+      submittedAt: new Date().toISOString(),
     };
   }
 

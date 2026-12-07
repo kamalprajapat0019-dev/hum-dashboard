@@ -13,8 +13,12 @@ import {
   formatRelativeTime,
 } from '../../services/notificationService';
 import ExamCalendarModal from '../common/ExamCalendarModal';
+import { ROUTES } from '../../constants/routes';
 
 const ROUTE_LABELS = {
+  '/profile':            ['My Profile'],
+  '/preferences':        ['Preferences'],
+  '/help-support':       ['Help & Support'],
   '/admin':              ['Executive Overview'],
   '/admin/users':        ['User & Role Management'],
   '/admin/clients':      ['Client Management'],
@@ -157,6 +161,7 @@ function NotificationPanel({ onClose, user }) {
 export default function Header({ onMobileMenuToggle }) {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [notifOpen, setNotifOpen]       = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -313,16 +318,55 @@ export default function Header({ onMobileMenuToggle }) {
           </button>
 
           {profileOpen && (
-            <div className="dropdown-menu">
-              <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-default)' }}>
+            <div
+              className="dropdown-menu"
+              style={{
+                background: '#ffffff',
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 14px 36px -4px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08)',
+                zIndex: 1100,
+              }}
+            >
+              <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-default)', background: '#ffffff' }}>
                 <div style={{ fontWeight: 600, fontSize: '0.8125rem' }}>{user?.name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>{user?.email}</div>
               </div>
-              <button className="dropdown-item"><User size={14} /> My Profile</button>
-              <button className="dropdown-item"><Settings size={14} /> Preferences</button>
-              <button className="dropdown-item"><HelpCircle size={14} /> Help & Support</button>
+              <button
+                type="button"
+                className="dropdown-item"
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate(ROUTES.PROFILE);
+                }}
+              >
+                <User size={14} /> My Profile
+              </button>
+              <button
+                type="button"
+                className="dropdown-item"
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate(ROUTES.PREFERENCES);
+                }}
+              >
+                <Settings size={14} /> Preferences
+              </button>
+              <button
+                type="button"
+                className="dropdown-item"
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate(ROUTES.HELP_SUPPORT);
+                }}
+              >
+                <HelpCircle size={14} /> Help & Support
+              </button>
               <div className="dropdown-divider" />
-              <button className="dropdown-item danger" onClick={logout}><LogOut size={14} /> Sign Out</button>
+              <button type="button" className="dropdown-item danger" onClick={logout}>
+                <LogOut size={14} /> Sign Out
+              </button>
             </div>
           )}
         </div>

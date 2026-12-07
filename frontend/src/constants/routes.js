@@ -9,6 +9,9 @@ export const ROUTES = {
   ACTIVATE_ACCOUNT: '/activate-account',
   INVITE_REGISTER: '/invite/register',
   REGISTER: '/register',
+  PROFILE: '/profile',
+  PREFERENCES: '/preferences',
+  HELP_SUPPORT: '/help-support',
 
   ADMIN: {
     DASHBOARD: '/admin',

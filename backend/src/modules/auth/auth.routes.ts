@@ -7,6 +7,9 @@ import {
   registerFromInviteSchema,
   verifyOtpSchema,
   resendInviteOtpSchema,
+  updateMyProfileSchema,
+  changeMyPasswordSchema,
+  submitSupportQuerySchema,
 } from './auth.schemas.js';
 import { resetPasswordSchema, activateAccountSchema } from '../admin/admin.schemas.js';
 import { authRateLimiter } from '../../middleware/rateLimiter.middleware.js';
@@ -18,6 +21,9 @@ router.post('/login', authRateLimiter, validateRequest({ body: loginSchema }), A
 router.post('/refresh', authRateLimiter, AuthController.refreshToken);
 router.post('/logout', authMiddleware, AuthController.logout);
 router.get('/me', authMiddleware, AuthController.me);
+router.patch('/me', authMiddleware, validateRequest({ body: updateMyProfileSchema }), AuthController.updateMe);
+router.post('/change-password', authMiddleware, validateRequest({ body: changeMyPasswordSchema }), AuthController.changePassword);
+router.post('/support-ticket', authMiddleware, validateRequest({ body: submitSupportQuerySchema }), AuthController.submitSupportTicket);
 
 // Password Reset & Account Activation Public Routes
 router.get('/verify-reset-token/:token', authRateLimiter, AuthController.verifyResetToken);

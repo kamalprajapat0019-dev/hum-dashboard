@@ -43,6 +43,9 @@ import InvoiceManagementPage from '../features/finance/InvoiceManagementPage';
 import PaymentReconciliationPage from '../features/finance/PaymentReconciliationPage';
 import MISReportsPage from '../features/reports/MISReportsPage';
 import NotificationCenterPage from '../features/notifications/NotificationCenterPage';
+import MyProfilePage from '../features/account/MyProfilePage';
+import PreferencesPage from '../features/account/PreferencesPage';
+import HelpSupportPage from '../features/account/HelpSupportPage';
 
 /**
  * Route guard checking role access
@@ -114,6 +117,23 @@ export function AppRouter() {
       />
       <Route path={ROUTES.UNAUTHORIZED} element={<Unauthorized />} />
       <Route path={ROUTES.HOME} element={<RoleRedirect />} />
+
+      {/* ── UNIVERSAL AUTHENTICATED ROUTES (ALL ROLES) ── */}
+      <Route path={ROUTES.PROFILE} element={
+        <ProtectedRoute>
+          <DashboardLayout><MyProfilePage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.PREFERENCES} element={
+        <ProtectedRoute>
+          <DashboardLayout><PreferencesPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.HELP_SUPPORT} element={
+        <ProtectedRoute>
+          <DashboardLayout><HelpSupportPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
 
       {/* ── ADMIN ROUTES ── */}
       <Route path={ROUTES.ADMIN.DASHBOARD} element={
