@@ -292,43 +292,81 @@ export class NotificationService {
         },
       });
 
-      const subject = `Assessinfra Technology Pvt. Ltd. — OECM Portal 72-Hour Sign-Up Link`;
+      const subject = `New Centre Onboarding & Registration - Assessinfra Technology Pvt. Ltd.`;
       const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Assessinfra Technology Pvt. Ltd. — OECM Portal Registration</title>
+  <title>New Centre Onboarding &amp; Registration - Assessinfra Technology Pvt. Ltd.</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
     <tr>
       <td style="background: #1e40af; padding: 24px 32px; text-align: left;">
         <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em;">Assessinfra Technology Pvt. Ltd.</h1>
-        <p style="color: #bfdbfe; margin: 4px 0 0; font-size: 13px;">OECM Portal — Operations & Examination Management</p>
+        <p style="color: #bfdbfe; margin: 4px 0 0; font-size: 13px;">OECM Portal — Operations &amp; Examination Management</p>
       </td>
     </tr>
     <tr>
       <td style="padding: 32px;">
-        <h2 style="font-size: 18px; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Dear ${centreName},</h2>
-        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 20px;">
-          Greetings from <strong>Assessinfra Technology Pvt. Ltd.</strong> You have been invited to register your examination centre on the official <strong>OECM Portal</strong>.
+        <p style="font-size: 14px; line-height: 1.6; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Hello,</p>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 16px;">
+          Greetings from <strong>Assessinfra Technology Pvt. Ltd.</strong>!
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 16px;">
+          We are pleased to inform you that your examination venue has been identified and shortlisted for consideration for the upcoming Examination.
         </p>
         <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 24px;">
-          Please click the button below to complete your centre sign-up, set your password, and verify your Email &amp; WhatsApp OTP:
+          As part of our centre onboarding and verification process, we request you to complete the registration of your examination venue through our official Centre Portal.
         </p>
-        <div style="text-align: center; margin: 30px 0;">
+
+        <h3 style="font-size: 15px; color: #0f172a; margin: 0 0 8px;">Centre Registration Details</h3>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0 0 10px;">
+          Please use the following link to access the portal and submit the required information:
+        </p>
+        <p style="font-size: 13px; line-height: 1.6; color: #334155; margin: 0 0 20px; word-break: break-all;">
+          <strong>Centre Registration Link:</strong> <a href="${fullUrl}" style="color: #2563eb;">${fullUrl}</a>
+        </p>
+
+        <div style="text-align: center; margin: 26px 0;">
           <a href="${fullUrl}" style="background-color: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);">
             Complete Centre Registration &rarr;
           </a>
         </div>
+
         <div style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin: 24px 0;">
-          <p style="margin: 0; font-size: 13px; color: #92400e; line-height: 1.5;">
-            <strong>Validity Notice:</strong> This sign-up link is unique, single-use, and valid for <strong>72 hours</strong> only (expires on <strong>${expiresAtStr}</strong>).
+          <p style="margin: 0; font-size: 13px; color: #92400e; line-height: 1.6;">
+            <strong>Important:</strong> The registration link will remain valid for 72 hours from the time of issuance. You are requested to complete the registration process within the specified validity period. Please note that this registration link is intended exclusively for your centre. You are requested not to share, forward, or disclose this link to any other individual or organisation.
           </p>
         </div>
-        <p style="font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 24px;">
-          If the button above does not work, copy and paste this link into your browser:<br>
+
+        <h3 style="font-size: 15px; color: #0f172a; margin: 24px 0 10px;">Registration Instructions:</h3>
+        <ol style="font-size: 14px; line-height: 1.7; color: #334155; margin: 0 0 20px; padding-left: 20px;">
+          <li>Open the registration link provided above.</li>
+          <li>Enter the required centre details in the registration form.</li>
+          <li>Provide complete and accurate information regarding infrastructure, seating capacity, technical facilities, and other relevant arrangements.</li>
+          <li>Review all the details before submitting the form.</li>
+          <li>Submit the registration form along with the required supporting documents, wherever applicable.</li>
+        </ol>
+
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 16px;">
+          Please note that the submitted details will be carefully reviewed to assess the centre's eligibility, infrastructure, facilities, and compliance with the applicable examination requirements. Further consideration of your centre will be based on the outcome of this verification process.
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 16px;">
+          We request your timely cooperation in completing the registration process.
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 24px;">
+          For any queries or assistance, please contact our team.
+        </p>
+
+        <p style="font-size: 14px; line-height: 1.6; color: #0f172a; margin: 0;">
+          Best Regards,<br>
+          <strong>Team Assessinfra Technology Pvt. Ltd.</strong>
+        </p>
+
+        <p style="font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
+          If the button above does not work, copy and paste this link into your browser (expires on ${expiresAtStr}):<br>
           <a href="${fullUrl}" style="color: #2563eb; word-break: break-all;">${fullUrl}</a>
         </p>
       </td>
@@ -342,20 +380,35 @@ export class NotificationService {
 </body>
 </html>`;
 
-      const text = `Assessinfra Technology Pvt. Ltd. — OECM Portal 72-Hour Sign-Up Link
+      const text = `Hello,
 
-Dear ${centreName},
+Greetings from Assessinfra Technology Pvt. Ltd.!
 
-Greetings from Assessinfra Technology Pvt. Ltd. You have been invited to register your examination centre on the OECM Portal.
+We are pleased to inform you that your examination venue has been identified and shortlisted for consideration for the upcoming Examination.
 
-Complete your registration using this link:
-${fullUrl}
+As part of our centre onboarding and verification process, we request you to complete the registration of your examination venue through our official Centre Portal.
 
-VALIDITY NOTICE: This sign-up link is valid for 72 hours only and will expire on ${expiresAtStr}.
-Please complete your registration and OTP verification promptly.
+Centre Registration Details
+Please use the following link to access the portal and submit the required information:
+Centre Registration Link: ${fullUrl}
 
-Regards,
-Assessinfra Technology Pvt. Ltd. — OECM Operations Team`;
+Important: The registration link will remain valid for 72 hours from the time of issuance. You are requested to complete the registration process within the specified validity period. Please note that this registration link is intended exclusively for your centre. You are requested not to share, forward, or disclose this link to any other individual or organisation.
+
+Registration Instructions:
+1. Open the registration link provided above.
+2. Enter the required centre details in the registration form.
+3. Provide complete and accurate information regarding infrastructure, seating capacity, technical facilities, and other relevant arrangements.
+4. Review all the details before submitting the form.
+5. Submit the registration form along with the required supporting documents, wherever applicable.
+
+Please note that the submitted details will be carefully reviewed to assess the centre's eligibility, infrastructure, facilities, and compliance with the applicable examination requirements. Further consideration of your centre will be based on the outcome of this verification process.
+
+We request your timely cooperation in completing the registration process.
+
+For any queries or assistance, please contact our team.
+
+Best Regards,
+Team Assessinfra Technology Pvt. Ltd.`;
 
       const info = await transporter.sendMail({
         from: env.SMTP_FROM,
