@@ -79,7 +79,7 @@ export class NotificationService {
     const [emailRes, whatsappRes] = await Promise.all([
       this.sendEmail({
         to: cleanEmail,
-        centreName: centreLabel,
+        centreName: payload.centreName?.trim() || 'Centre',
         fullUrl,
         expiresAtStr: expiryStr,
       }),
@@ -267,6 +267,8 @@ export class NotificationService {
     expiresAtStr: string;
   }): Promise<DispatchChannelResult> {
     const { to, centreName, fullUrl, expiresAtStr } = params;
+    const displayCentreName = (centreName || '').trim() || 'Centre';
+    const greetingLine = `Hello ${displayCentreName},`;
 
     // Check if SMTP is configured
     if (!env.SMTP_HOST || !env.SMTP_USER) {
@@ -310,7 +312,7 @@ export class NotificationService {
     </tr>
     <tr>
       <td style="padding: 32px;">
-        <p style="font-size: 14px; line-height: 1.6; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Hello,</p>
+        <p style="font-size: 14px; line-height: 1.6; color: #0f172a; margin-top: 0; margin-bottom: 16px;">${greetingLine}</p>
         <p style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 16px;">
           Greetings from <strong>Assessinfra Technology Pvt. Ltd.</strong>!
         </p>
@@ -380,7 +382,7 @@ export class NotificationService {
 </body>
 </html>`;
 
-      const text = `Hello,
+      const text = `${greetingLine}
 
 Greetings from Assessinfra Technology Pvt. Ltd.!
 
@@ -448,6 +450,8 @@ Team Assessinfra Technology Pvt. Ltd.`;
     expiresAtStr: string;
   }): Promise<DispatchChannelResult> {
     const { to, centreName, fullUrl, expiresAtStr } = params;
+    const displayCentreName = (centreName || '').trim() || 'Centre';
+    const greetingLine = `Hello ${displayCentreName},`;
 
     const messageText = `*Assessinfra Technology Pvt. Ltd. — OECM Portal*
 
