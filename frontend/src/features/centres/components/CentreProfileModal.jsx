@@ -65,6 +65,8 @@ export default function CentreProfileModal({
   const [rejectReason, setRejectReason] = useState('');
 
   const [showAuditorModal, setShowAuditorModal] = useState(false);
+  const [showPmReviewModal, setShowPmReviewModal] = useState(false);
+  const [pmReviewRemarks, setPmReviewRemarks] = useState('');
 
   const [showDocActionModal, setShowDocActionModal] = useState(null); // { doc, action: 'verify' | 'reject' }
   const [docRemarks, setDocRemarks] = useState('');
@@ -111,6 +113,37 @@ export default function CentreProfileModal({
   const it =
     contacts.find((c) => ['ITPERSON', 'ITLEAD', 'ITADMIN'].includes(normRole(c.personType))) || {};
   const electrician = contacts.find((c) => normRole(c.personType) === 'ELECTRICIAN') || {};
+
+  const latestOnlineAudit = (centre.audits || []).find(
+    (a) => a.auditType === 'ONLINE' && (a.status === 'ONLINE_VERIFICATION_COMPLETE' || centre.centreStatus === 'Online Verification Complete')
+  );
+
+  const handlePmReviewDecision = async (decision) => {
+    if (!latestOnlineAudit) return;
+    if (decision === 'REQUEST_RE_AUDIT' && !pmReviewRemarks.trim()) {
+      showNotification('Remarks are mandatory when requesting re-audit.', 'error');
+      return;
+    }
+    try {
+      setLoadingAction(true);
+      await apiClient.post(ENDPOINTS.AUDITS.PM_REVIEW(latestOnlineAudit.id), {
+        decision,
+        remarks: pmReviewRemarks.trim() || undefined,
+      });
+      showNotification(
+        decision === 'APPROVE_FOR_PHYSICAL'
+          ? 'Online verification approved! You can now assign Physical Audit.'
+          : 'Re-audit requested from auditor.'
+      );
+      setShowPmReviewModal(false);
+      setPmReviewRemarks('');
+      onRefresh?.();
+    } catch (err) {
+      showNotification(err?.message || 'Failed to submit PM review.', 'error');
+    } finally {
+      setLoadingAction(false);
+    }
+  };
 
   // Handlers for Admin Operations
   const handleApprove = async () => {
@@ -271,6 +304,16 @@ export default function CentreProfileModal({
                 title="Assign Verification Auditor"
               >
                 <UserCheck size={14} /> Assign Auditor
+              </button>
+            )}
+            {canAssignAuditor && latestOnlineAudit && (
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setShowPmReviewModal(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, borderColor: '#93c5fd', color: '#1e40af' }}
+              >
+                <CheckCircle size={14} /> PM Reviews Auditor&apos;s Work
               </button>
             )}
             <div
@@ -605,6 +648,57 @@ export default function CentreProfileModal({
         previewUrl={previewDocUrl}
         onClose={() => setPreviewDocUrl(null)}
       />
+
+      {showPmReviewModal && latestOnlineAudit && (
+        <div className="modal-backdrop" style={{ zIndex: 1250 }} onClick={() => setShowPmReviewModal(false)}>
+          <div className="modal" style={{ maxWidth: 480, background: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">PM Reviews Auditor&apos;s Work</h3>
+              <button type="button" className="btn-ghost" onClick={() => setShowPmReviewModal(false)}><X size={16} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ fontSize: '0.84rem', color: '#334155', background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                <div><strong>Assignment:</strong> {latestOnlineAudit.assignmentCode} ({latestOnlineAudit.auditType})</div>
+                <div><strong>Auditor:</strong> {latestOnlineAudit.auditor?.name || 'Assigned Auditor'}</div>
+                <div><strong>Status:</strong> {latestOnlineAudit.status}</div>
+                {latestOnlineAudit.findingsSummary && (
+                  <div style={{ marginTop: 4 }}><strong>Summary:</strong> {latestOnlineAudit.findingsSummary}</div>
+                )}
+              </div>
+              <div className="form-group">
+                <label className="form-label" style={{ fontWeight: 600 }}>PM Review Remarks</label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  value={pmReviewRemarks}
+                  onChange={(e) => setPmReviewRemarks(e.target.value)}
+                  placeholder="Enter approval notes or re-audit instructions..."
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={loadingAction}
+                onClick={() => handlePmReviewDecision('REQUEST_RE_AUDIT')}
+                style={{ color: '#dc2626', borderColor: '#fca5a5' }}
+              >
+                Request Re-Audit
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={loadingAction}
+                onClick={() => handlePmReviewDecision('APPROVE_FOR_PHYSICAL')}
+                style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff' }}
+              >
+                Approve &amp; Proceed to Physical Audit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

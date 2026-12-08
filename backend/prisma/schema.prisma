@@ -234,6 +234,8 @@ model Centre {
   phoneStd                  String?
   landlineStd               String?
   googleMapLink             String?                  @db.Text
+  latitude                  Float?
+  longitude                 Float?
   busStandNearby            Boolean                  @default(false)
   busStandDistanceKm        Float?
   busStandName              String?
@@ -751,9 +753,18 @@ model AuditAssignment {
   exam             Exam?     @relation(fields: [examId], references: [id])
   auditorId        String?
   auditor          User?     @relation(fields: [auditorId], references: [id])
-  auditDate        DateTime?
-  status           String    @default("Pending") // Pending, Assigned, InProgress, Completed, ReworkRequired, Failed
-  complianceScore  Float?
+  auditDate               DateTime?
+  auditType               String    @default("ONLINE") // ONLINE, PHYSICAL
+  priority                String    @default("Medium") // Critical, High, Medium, Low
+  status                  String    @default("Pending") // Pending, Assigned, InProgress, ONLINE_VERIFICATION_COMPLETE, REWORK_REQUIRED, PHYSICAL_AUDIT_COMPLETE_LOCKED, Completed
+  isPhysicalLocked        Boolean   @default(false)
+  unlockReason            String?
+  verifiedLatitude        Float?
+  verifiedLongitude       Float?
+  verifiedDistanceMeters  Float?
+  unlockedAt              DateTime?
+  completedAt             DateTime?
+  complianceScore         Float?
   findingsSummary  String?   @db.Text
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt

@@ -9,7 +9,6 @@ import { AuditController } from './audit.controller.js';
 const router = Router();
 
 router.use(authMiddleware);
-router.use(requireRole(Role.AUDITOR, Role.ADMIN));
 
 const reviewReworkSchema = z.object({
   submoduleKey: z.string().min(1),
@@ -29,6 +28,36 @@ const fieldCheckSchema = z.object({
   targetId: z.string().optional(),
 });
 
+const onlineCompleteSchema = z.object({
+  outcome: z.enum(['ONLINE_VERIFICATION_COMPLETE', 'REWORK_REQUIRED']),
+  remarks: z.string().optional(),
+});
+
+const pmReviewSchema = z.object({
+  decision: z.enum(['APPROVE_FOR_PHYSICAL', 'REQUEST_RE_AUDIT']),
+  remarks: z.string().optional(),
+});
+
+const physicalUnlockSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+});
+
+// PM / Admin / Operations Audit Console endpoints
+router.get(
+  '/assignments',
+  requireRole(Role.ADMIN, Role.PM, Role.OPERATIONS, Role.AUDITOR),
+  AuditController.listAllAssignments
+);
+router.post(
+  '/assignments/:assignmentId/pm-review',
+  requireRole(Role.PM, Role.ADMIN),
+  validateRequest({ body: pmReviewSchema }),
+  AuditController.pmReviewAuditorWork
+);
+
+// Auditor Workspace endpoints
+router.use(requireRole(Role.AUDITOR, Role.ADMIN));
 router.get('/assigned-centres', AuditController.getAssignedCentres);
 router.get('/centres/:centreId/form-check', AuditController.getCentreFormCheck);
 router.post(
@@ -36,9 +65,19 @@ router.post(
   validateRequest({ body: fieldCheckSchema }),
   AuditController.submitFieldCheck
 );
+router.post(
+  '/centres/:centreId/online-complete',
+  validateRequest({ body: onlineCompleteSchema }),
+  AuditController.completeOnlineAudit
+);
 router.get('/centres/:centreId/ip-scan', AuditController.getIpScans);
 router.post('/centres/:centreId/ip-scan', AuditController.saveIpScan);
 router.get('/centres/:centreId/physical-audit', AuditController.getPhysicalAudit);
+router.post(
+  '/centres/:centreId/physical-unlock',
+  validateRequest({ body: physicalUnlockSchema }),
+  AuditController.unlockPhysicalAudit
+);
 router.post('/centres/:centreId/physical-audit', AuditController.savePhysicalAudit);
 router.post('/centres/:centreId/physical-audit/upload', AuditController.uploadPhysicalAuditAsset);
 

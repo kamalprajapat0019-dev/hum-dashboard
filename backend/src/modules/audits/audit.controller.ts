@@ -157,4 +157,62 @@ export class AuditController {
       sendError(res, 400, 'PHYSICAL_AUDIT_UPLOAD_FAILED', msg);
     }
   }
+
+  static async listAllAssignments(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { status, auditType, search } = req.query as Record<string, string | undefined>;
+      const data = await AuditService.listAllAssignments({ status, auditType, search });
+      sendSuccess(res, data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to list audit assignments';
+      sendError(res, 500, 'AUDIT_LIST_ERROR', msg);
+    }
+  }
+
+  static async completeOnlineAudit(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await AuditService.completeOnlineAudit(
+        req.user!.userId,
+        req.user!.role,
+        req.user!.email,
+        String(req.params.centreId),
+        req.body
+      );
+      sendSuccess(res, data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to complete online audit';
+      sendError(res, 400, 'ONLINE_AUDIT_COMPLETE_FAILED', msg);
+    }
+  }
+
+  static async pmReviewAuditorWork(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await AuditService.pmReviewAuditorWork(
+        req.user!.userId,
+        req.user!.email,
+        String(req.params.assignmentId),
+        req.body
+      );
+      sendSuccess(res, data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save PM review';
+      sendError(res, 400, 'PM_REVIEW_FAILED', msg);
+    }
+  }
+
+  static async unlockPhysicalAudit(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await AuditService.unlockPhysicalAudit(
+        req.user!.userId,
+        req.user!.role,
+        req.user!.email,
+        String(req.params.centreId),
+        req.body
+      );
+      sendSuccess(res, data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to unlock physical audit';
+      sendError(res, 400, 'PHYSICAL_UNLOCK_FAILED', msg);
+    }
+  }
 }

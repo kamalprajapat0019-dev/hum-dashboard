@@ -551,7 +551,7 @@ export class AdminController {
 
   static async assignAuditor(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { auditorId, auditDate, remarks, priority, notifyAuditor } = req.body;
+      const { auditorId, auditDate, remarks, priority, notifyAuditor, auditType } = req.body;
       const result = await AdminService.assignAuditor(
         req.params.id as string,
         auditorId,
@@ -560,7 +560,8 @@ export class AdminController {
         req.user!.userId,
         req.user!.email,
         priority,
-        notifyAuditor
+        notifyAuditor,
+        auditType
       );
       sendSuccess(res, result);
     } catch (err: unknown) {

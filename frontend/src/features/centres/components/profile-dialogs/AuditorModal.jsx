@@ -18,6 +18,7 @@ export function AuditorModal({
   const [selectedAuditorId, setSelectedAuditorId] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
+  const [auditType, setAuditType] = useState('ONLINE');
   const [priority, setPriority] = useState('Medium');
   const [auditDate, setAuditDate] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -34,6 +35,7 @@ export function AuditorModal({
     setAuditorSearch('');
     setSelectedAuditorId('');
     setDropdownOpen(false);
+    setAuditType('ONLINE');
     setPriority('Medium');
     setAuditDate('');
     setRemarks('');
@@ -104,6 +106,7 @@ export function AuditorModal({
         : ENDPOINTS.CENTRE_PORTAL.ASSIGN_AUDITOR(centre.id);
       const res = await apiClient.post(endpoint, {
         auditorId: selectedAuditorId,
+        auditType,
         priority,
         auditDate: auditDate ? new Date(auditDate).toISOString() : undefined,
         remarks: remarks.trim() || undefined,
@@ -187,6 +190,10 @@ export function AuditorModal({
               <div>
                 <span style={{ color: '#64748b' }}>Centre ID:</span>{' '}
                 <strong style={{ fontFamily: 'monospace' }}>{centre.centreCode || centre.id}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#64748b' }}>Audit Type:</span>{' '}
+                <strong>{auditType === 'PHYSICAL' ? 'Physical Audit' : 'Online Audit'}</strong>
               </div>
               <div>
                 <span style={{ color: '#64748b' }}>Priority:</span> <strong>{priority}</strong>
@@ -392,8 +399,22 @@ export function AuditorModal({
                 )}
               </div>
 
-              {/* Priority & Scheduled Audit Date */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              {/* Audit Type, Priority & Scheduled Audit Date */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label" style={{ fontWeight: 600 }}>
+                    Audit Type <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <select
+                    className="form-control"
+                    value={auditType}
+                    onChange={(e) => setAuditType(e.target.value)}
+                    required
+                  >
+                    <option value="ONLINE">Online Audit</option>
+                    <option value="PHYSICAL">Physical Audit</option>
+                  </select>
+                </div>
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600 }}>Priority</label>
                   <select
@@ -409,7 +430,7 @@ export function AuditorModal({
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Scheduled Audit Date</label>
+                  <label className="form-label" style={{ fontWeight: 600 }}>Scheduled Date</label>
                   <input
                     type="date"
                     className="form-control"
@@ -418,6 +439,23 @@ export function AuditorModal({
                   />
                 </div>
               </div>
+
+              {auditType === 'PHYSICAL' && (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    fontSize: '0.78rem',
+                    background: priority === 'Critical' ? '#f0fdf4' : '#fffbeb',
+                    border: `1px solid ${priority === 'Critical' ? '#bbf7d0' : '#fde68a'}`,
+                    color: priority === 'Critical' ? '#166534' : '#92400e',
+                  }}
+                >
+                  {priority === 'Critical'
+                    ? 'Critical Priority Override: Physical Audit will be unlocked immediately without the 1000m geofence check.'
+                    : 'Physical Audit Lock Active: Auditor must be within 1000 meters (1 km) of the centre GPS coordinates to unlock.'}
+                </div>
+              )}
 
               {/* Assignment Remarks */}
               <div className="form-group">

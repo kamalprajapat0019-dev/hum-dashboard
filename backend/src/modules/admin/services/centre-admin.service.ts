@@ -778,7 +778,8 @@ export class CentreAdminService {
     adminUserId: string,
     adminEmail: string,
     priority: string = 'Medium',
-    notifyAuditor: boolean = true
+    notifyAuditor: boolean = true,
+    auditType: string = 'ONLINE'
   ) {
     const centre = await prisma.centre.findUnique({ where: { id: centreId } });
     if (!centre) throw new Error('Centre not found');
@@ -790,9 +791,16 @@ export class CentreAdminService {
     if (!firstProject) throw new Error('At least one examination project must exist to assign an auditor');
 
     const normPriority = ['Low', 'Medium', 'High', 'Critical'].includes(priority) ? priority : 'Medium';
+    const normAuditType = String(auditType || 'ONLINE').toUpperCase() === 'PHYSICAL' ? 'PHYSICAL' : 'ONLINE';
+    const isCritical = normPriority === 'Critical';
+    const isPhysical = normAuditType === 'PHYSICAL';
+    const isPhysicalLocked = isPhysical ? !isCritical : false;
+    const unlockReason = isPhysical && isCritical ? 'CRITICAL_PRIORITY_OVERRIDE' : null;
+    const unlockedAt = isPhysical && isCritical ? new Date() : null;
+
     const summaryText = remarks?.trim()
-      ? `[Priority: ${normPriority}] ${remarks.trim()}`
-      : `[Priority: ${normPriority}]`;
+      ? `[${normAuditType} | Priority: ${normPriority}] ${remarks.trim()}`
+      : `[${normAuditType} | Priority: ${normPriority}]`;
 
     const result = await prisma.$transaction(async (tx) => {
       const assignmentCode = `AUD-${Date.now().toString().slice(-6)}`;
@@ -803,6 +811,11 @@ export class CentreAdminService {
           centreId,
           auditorId,
           auditDate: auditDate ? new Date(auditDate) : new Date(),
+          auditType: normAuditType,
+          priority: normPriority,
+          isPhysicalLocked,
+          unlockReason,
+          unlockedAt,
           status: 'Assigned',
           findingsSummary: summaryText,
         },
@@ -825,7 +838,9 @@ export class CentreAdminService {
             auditorName: auditor.name,
             auditorEmail: auditor.email,
             assignmentCode,
+            auditType: normAuditType,
             priority: normPriority,
+            isPhysicalLocked,
             notifyAuditor,
             remarks: remarks || null,
           },
@@ -839,8 +854,8 @@ export class CentreAdminService {
       NotificationService.notifyCentreUsers({
         centreId,
         category: 'ONBOARDING',
-        title: 'Auditor Assigned to Your Centre',
-        message: `Auditor ${auditor.name} has been assigned to inspect ${centre.centreName}.`,
+        title: `${normAuditType === 'PHYSICAL' ? 'Physical' : 'Online'} Auditor Assigned`,
+        message: `Auditor ${auditor.name} has been assigned (${normAuditType} Audit) to inspect ${centre.centreName}.`,
         actionUrl: '/centre/profile',
         entityId: centreId,
       }),
@@ -851,9 +866,9 @@ export class CentreAdminService {
         NotificationService.notifyUser({
           userId: auditorId,
           category: 'ONBOARDING',
-          title: `New Centre Audit Assigned (${normPriority} Priority)`,
-          message: `You have been assigned to audit ${centre.centreName} (${centre.centreCode}).`,
-          actionUrl: '/auditor/audits',
+          title: `New ${normAuditType === 'PHYSICAL' ? 'Physical' : 'Online'} Audit Assigned (${normPriority})`,
+          message: `You have been assigned a ${normAuditType} audit for ${centre.centreName} (${centre.centreCode}).`,
+          actionUrl: normAuditType === 'PHYSICAL' ? '/auditor/physical/audit-form' : '/auditor/online/form-checking',
           entityId: result.assignment.id,
         })
       );

@@ -76,6 +76,45 @@ function toMediaSnapshot(m: any): AttachmentSnapshot {
   };
 }
 
+export function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+export function extractCentreCoordinates(centre: {
+  latitude?: number | null;
+  longitude?: number | null;
+  googleMapLink?: string | null;
+}): { latitude: number; longitude: number } | null {
+  if (
+    typeof centre.latitude === 'number' &&
+    typeof centre.longitude === 'number' &&
+    !Number.isNaN(centre.latitude) &&
+    !Number.isNaN(centre.longitude)
+  ) {
+    return { latitude: centre.latitude, longitude: centre.longitude };
+  }
+  const link = centre.googleMapLink || '';
+  const match =
+    link.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+    link.match(/[?&](?:q|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (match) {
+    const lat = parseFloat(match[1]);
+    const lng = parseFloat(match[2]);
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      return { latitude: lat, longitude: lng };
+    }
+  }
+  return null;
+}
+
 export class AuditService {
   /**
    * Returns all rework items raised across centres assigned to the logged-in AUDITOR
@@ -577,6 +616,7 @@ export class AuditService {
       orderBy: { createdAt: 'desc' },
       include: {
         project: { select: { id: true, name: true, projectCode: true } },
+        auditor: { select: { id: true, name: true, email: true } },
         centre: {
           select: {
             id: true,
@@ -589,6 +629,9 @@ export class AuditService {
             centreAddress: true,
             centreStatus: true,
             eligibilityStatus: true,
+            googleMapLink: true,
+            latitude: true,
+            longitude: true,
             updatedAt: true,
             capacity: { select: { totalSystems: true, examNodes: true } },
           },
@@ -597,6 +640,325 @@ export class AuditService {
     });
 
     return assignments;
+  }
+
+  /**
+   * Lists all AuditAssignments for PM / Admin / Operations Audit Console (including PM Review flow).
+   */
+  static async listAllAssignments(filters: { status?: string; auditType?: string; search?: string }) {
+    const where: any = {};
+    if (filters.status && filters.status !== 'ALL') {
+      where.status = filters.status;
+    }
+    if (filters.auditType && filters.auditType !== 'ALL') {
+      where.auditType = filters.auditType;
+    }
+
+    const assignments = await prisma.auditAssignment.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        project: { select: { id: true, name: true, projectCode: true } },
+        auditor: { select: { id: true, name: true, email: true } },
+        centre: {
+          select: {
+            id: true,
+            centreCode: true,
+            centreName: true,
+            cityName: true,
+            stateName: true,
+            centreStatus: true,
+            capacity: { select: { totalSystems: true, examNodes: true } },
+          },
+        },
+      },
+    });
+
+    if (filters.search && filters.search.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      return assignments.filter(
+        (a) =>
+          a.assignmentCode.toLowerCase().includes(q) ||
+          (a.centre?.centreName || '').toLowerCase().includes(q) ||
+          (a.centre?.centreCode || '').toLowerCase().includes(q) ||
+          (a.auditor?.name || '').toLowerCase().includes(q)
+      );
+    }
+    return assignments;
+  }
+
+  /**
+   * Online Audit Completion: transitions Online Audit to ONLINE_VERIFICATION_COMPLETE or REWORK_REQUIRED.
+   */
+  static async completeOnlineAudit(
+    callerUserId: string,
+    callerRole: string,
+    callerEmail: string,
+    centreId: string,
+    input: { outcome: 'ONLINE_VERIFICATION_COMPLETE' | 'REWORK_REQUIRED'; remarks?: string }
+  ) {
+    await this.assertAuditorAccess(callerUserId, callerRole, centreId);
+
+    if (input.outcome === 'REWORK_REQUIRED' && (!input.remarks || !input.remarks.trim())) {
+      throw new Error('Remarks are mandatory when flagging Online Audit for Rework Required.');
+    }
+
+    const centre = await prisma.centre.findUnique({ where: { id: centreId } });
+    if (!centre) throw new Error('Centre not found');
+
+    const latestOnline = await prisma.auditAssignment.findFirst({
+      where: {
+        centreId,
+        auditType: 'ONLINE',
+        ...(callerRole === Role.ADMIN ? {} : { auditorId: callerUserId }),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const now = new Date();
+    const isComplete = input.outcome === 'ONLINE_VERIFICATION_COMPLETE';
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (latestOnline) {
+        await tx.auditAssignment.update({
+          where: { id: latestOnline.id },
+          data: {
+            status: input.outcome,
+            findingsSummary: input.remarks?.trim() || latestOnline.findingsSummary,
+            completedAt: isComplete ? now : null,
+          },
+        });
+      }
+
+      const updatedCentre = await tx.centre.update({
+        where: { id: centreId },
+        data: {
+          centreStatus: isComplete ? 'Online Verification Complete' : 'Rework Required',
+          rejectionReason: isComplete ? null : input.remarks!.trim(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: callerUserId,
+          userEmail: callerEmail,
+          action: isComplete ? 'ONLINE_VERIFICATION_COMPLETE' : 'ONLINE_AUDIT_REWORK_REQUIRED',
+          entity: 'Centre',
+          entityId: centreId,
+          details: {
+            centreId,
+            assignmentId: latestOnline?.id || null,
+            outcome: input.outcome,
+            remarks: input.remarks?.trim() || null,
+          },
+        },
+      });
+
+      return updatedCentre;
+    });
+
+    if (isComplete) {
+      await NotificationService.notifyRole({
+        roles: [Role.PM, Role.ADMIN],
+        category: 'ONBOARDING',
+        title: `Online Verification Complete — ${centre.centreName}`,
+        message: `Auditor completed Online Verification for ${centre.centreName} (${centre.centreCode}). Ready for PM Review.`,
+        actionUrl: '/pm/audit',
+        entityId: centreId,
+      });
+    } else {
+      await NotificationService.notifyCentreUsers({
+        centreId,
+        category: 'ONBOARDING',
+        title: 'Online Audit: Rework Required',
+        message: `Auditor flagged ${centre.centreName} for rework: ${input.remarks!.trim()}`,
+        actionUrl: '/centre/profile',
+        entityId: centreId,
+      });
+    }
+
+    return updated;
+  }
+
+  /**
+   * PM Reviews Auditor's Work for Online Verification Complete centres.
+   */
+  static async pmReviewAuditorWork(
+    pmUserId: string,
+    pmEmail: string,
+    assignmentId: string,
+    input: { decision: 'APPROVE_FOR_PHYSICAL' | 'REQUEST_RE_AUDIT'; remarks?: string }
+  ) {
+    const assignment = await prisma.auditAssignment.findUnique({
+      where: { id: assignmentId },
+      include: { centre: true },
+    });
+    if (!assignment) throw new Error('Audit assignment not found');
+
+    const isApprove = input.decision === 'APPROVE_FOR_PHYSICAL';
+    if (!isApprove && (!input.remarks || !input.remarks.trim())) {
+      throw new Error('Remarks are mandatory when requesting re-audit.');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.auditAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          status: isApprove ? 'PM_APPROVED' : 'ReworkRequired',
+          findingsSummary: input.remarks?.trim()
+            ? `[PM Review] ${input.remarks.trim()}`
+            : assignment.findingsSummary,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: pmUserId,
+          userEmail: pmEmail,
+          action: 'PM_REVIEWED_AUDITOR_WORK',
+          entity: 'Centre',
+          entityId: assignment.centreId,
+          details: {
+            assignmentId,
+            decision: input.decision,
+            remarks: input.remarks?.trim() || null,
+          },
+        },
+      });
+
+      return saved;
+    });
+
+    if (assignment.auditorId) {
+      await NotificationService.notifyUser({
+        userId: assignment.auditorId,
+        category: 'ONBOARDING',
+        title: isApprove
+          ? `PM Approved Online Audit — ${assignment.centre.centreName}`
+          : `PM Requested Re-Audit — ${assignment.centre.centreName}`,
+        message: isApprove
+          ? `PM reviewed and approved your online verification for ${assignment.centre.centreName}.`
+          : `PM requested re-audit: ${input.remarks!.trim()}`,
+        actionUrl: '/auditor',
+        entityId: assignmentId,
+      });
+    }
+
+    return updated;
+  }
+
+  /**
+   * Physical Audit Unlock (2 conditions):
+   * 1) Priority === 'Critical' -> unlocked immediately.
+   * 2) High/Medium/Low -> Haversine distance <= 1000 meters from Centre coordinates.
+   */
+  static async unlockPhysicalAudit(
+    callerUserId: string,
+    callerRole: string,
+    callerEmail: string,
+    centreId: string,
+    coords: { latitude: number; longitude: number }
+  ) {
+    await this.assertAuditorAccess(callerUserId, callerRole, centreId);
+
+    const [centre, assignment] = await Promise.all([
+      prisma.centre.findUnique({
+        where: { id: centreId },
+        select: { id: true, centreCode: true, centreName: true, latitude: true, longitude: true, googleMapLink: true },
+      }),
+      prisma.auditAssignment.findFirst({
+        where: {
+          centreId,
+          auditType: 'PHYSICAL',
+          ...(callerRole === Role.ADMIN ? {} : { auditorId: callerUserId }),
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    if (!centre) throw new Error('Centre not found');
+    if (!assignment) throw new Error('No Physical Audit assignment found for this centre.');
+    if (assignment.status === 'PHYSICAL_AUDIT_COMPLETE_LOCKED') {
+      throw new Error('Physical Audit is already completed and locked (Read-only).');
+    }
+
+    const now = new Date();
+    if (assignment.priority === 'Critical') {
+      const updated = await prisma.auditAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          isPhysicalLocked: false,
+          unlockReason: 'CRITICAL_PRIORITY_OVERRIDE',
+          unlockedAt: assignment.unlockedAt || now,
+        },
+      });
+      return { unlocked: true, unlockReason: 'CRITICAL_PRIORITY_OVERRIDE', distanceMeters: null, assignment: updated };
+    }
+
+    const centreCoords = extractCentreCoordinates(centre);
+    if (!centreCoords) {
+      throw new Error(
+        'Centre GPS coordinates are not available on the centre profile. Contact PM/Admin to update coordinates or assign Critical priority.'
+      );
+    }
+
+    const distanceMeters = Math.round(
+      haversineDistanceMeters(coords.latitude, coords.longitude, centreCoords.latitude, centreCoords.longitude)
+    );
+
+    if (distanceMeters > 1000) {
+      await prisma.auditAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          isPhysicalLocked: true,
+          verifiedLatitude: coords.latitude,
+          verifiedLongitude: coords.longitude,
+          verifiedDistanceMeters: distanceMeters,
+        },
+      });
+      throw new Error(
+        `Physical Audit remains locked: You are ${distanceMeters} meters away from the centre (must be within 1000 meters).`
+      );
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.auditAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          isPhysicalLocked: false,
+          unlockReason: 'GEOFENCE_VERIFIED',
+          verifiedLatitude: coords.latitude,
+          verifiedLongitude: coords.longitude,
+          verifiedDistanceMeters: distanceMeters,
+          unlockedAt: now,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: callerUserId,
+          userEmail: callerEmail,
+          action: 'PHYSICAL_AUDIT_UNLOCKED',
+          entity: 'Centre',
+          entityId: centreId,
+          details: {
+            assignmentId: assignment.id,
+            distanceMeters,
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+          },
+        },
+      });
+
+      return saved;
+    });
+
+    return {
+      unlocked: true,
+      unlockReason: 'GEOFENCE_VERIFIED',
+      distanceMeters,
+      assignment: updated,
+    };
   }
 
   private static async assertAuditorAccess(userId: string, userRole: string, centreId: string) {
@@ -863,11 +1225,11 @@ export class AuditService {
   }
 
   /**
-   * Retrieves Physical Audit form state + centre registration data + physical audit media.
+   * Retrieves Physical Audit form state + centre registration data + physical audit media + lock state.
    */
   static async getPhysicalAudit(userId: string, userRole: string, centreId: string) {
     await this.assertAuditorAccess(userId, userRole, centreId);
-    const [centreData, latestLog, physicalAssets] = await Promise.all([
+    const [centreData, latestLog, physicalAssets, physicalAssignment] = await Promise.all([
       this.getCentreFormCheck(userId, userRole, centreId),
       prisma.auditLog.findFirst({
         where: { entity: 'Centre', entityId: centreId, action: 'PHYSICAL_AUDIT_SUBMITTED' },
@@ -887,11 +1249,41 @@ export class AuditService {
           createdAt: true,
         },
       }),
+      prisma.auditAssignment.findFirst({
+        where: {
+          centreId,
+          auditType: 'PHYSICAL',
+          ...(userRole === Role.ADMIN ? {} : { auditorId: userId }),
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
+
+    const centreCoordinates = extractCentreCoordinates(centreData);
+
+    // Ensure Critical Priority is never treated as locked prior to completion
+    let effectiveAssignment = physicalAssignment;
+    if (
+      effectiveAssignment &&
+      effectiveAssignment.priority === 'Critical' &&
+      effectiveAssignment.isPhysicalLocked &&
+      effectiveAssignment.status !== 'PHYSICAL_AUDIT_COMPLETE_LOCKED'
+    ) {
+      effectiveAssignment = await prisma.auditAssignment.update({
+        where: { id: effectiveAssignment.id },
+        data: {
+          isPhysicalLocked: false,
+          unlockReason: 'CRITICAL_PRIORITY_OVERRIDE',
+          unlockedAt: effectiveAssignment.unlockedAt || new Date(),
+        },
+      });
+    }
 
     return {
       centre: centreData,
       latestAudit: latestLog,
+      assignment: effectiveAssignment,
+      centreCoordinates,
       physicalAssets: physicalAssets.map((a) => ({
         ...a,
         fileUrl: `/api/v1/centre/media/${a.id}`,
@@ -899,8 +1291,36 @@ export class AuditService {
     };
   }
 
+  private static async assertPhysicalAuditUnlocked(
+    userId: string,
+    userRole: string,
+    centreId: string
+  ) {
+    const physicalAssignment = await prisma.auditAssignment.findFirst({
+      where: {
+        centreId,
+        auditType: 'PHYSICAL',
+        ...(userRole === Role.ADMIN ? {} : { auditorId: userId }),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!physicalAssignment) {
+      throw new Error('No Physical Audit assignment exists for this centre.');
+    }
+    if (physicalAssignment.status === 'PHYSICAL_AUDIT_COMPLETE_LOCKED') {
+      throw new Error('Physical Audit is already completed and locked (Read-only).');
+    }
+    if (physicalAssignment.priority !== 'Critical' && physicalAssignment.isPhysicalLocked) {
+      throw new Error(
+        'Physical Audit is locked. Verify your GPS location within 1000 meters of the centre (or have PM set Critical priority) to unlock.'
+      );
+    }
+    return physicalAssignment;
+  }
+
   /**
-   * Persists Physical Audit Form details and updates AuditAssignment score/status.
+   * Persists Physical Audit Form details and locks assignment on final submission.
    */
   static async savePhysicalAudit(
     userId: string,
@@ -910,27 +1330,35 @@ export class AuditService {
     payload: Record<string, any>
   ) {
     await this.assertAuditorAccess(userId, userRole, centreId);
+    const physicalAssignment = await this.assertPhysicalAuditUnlocked(userId, userRole, centreId);
 
     const result = await prisma.$transaction(async (tx) => {
       const log = await tx.auditLog.create({
         data: {
           userId,
           userEmail,
-          action: 'PHYSICAL_AUDIT_SUBMITTED',
+          action: payload.isFinalSubmit ? 'PHYSICAL_AUDIT_COMPLETE_LOCKED' : 'PHYSICAL_AUDIT_SUBMITTED',
           entity: 'Centre',
           entityId: centreId,
-          details: { centreId, ...payload, submittedAt: new Date().toISOString() },
+          details: { centreId, assignmentId: physicalAssignment.id, ...payload, submittedAt: new Date().toISOString() },
         },
       });
 
       if (payload.isFinalSubmit) {
-        await tx.auditAssignment.updateMany({
-          where: userRole === Role.ADMIN ? { centreId } : { centreId, auditorId: userId },
+        await tx.auditAssignment.update({
+          where: { id: physicalAssignment.id },
           data: {
-            status: 'Completed',
+            status: 'PHYSICAL_AUDIT_COMPLETE_LOCKED',
+            isPhysicalLocked: true,
+            completedAt: new Date(),
             complianceScore: payload.complianceScore !== undefined ? Number(payload.complianceScore) : null,
-            findingsSummary: payload.auditorNotes || null,
+            findingsSummary: payload.auditorNotes || physicalAssignment.findingsSummary,
           },
+        });
+
+        await tx.centre.update({
+          where: { id: centreId },
+          data: { centreStatus: 'Physical Audit Complete' },
         });
       }
 
@@ -951,6 +1379,7 @@ export class AuditService {
     payload: { fieldKey: string; assetCategory: 'PHOTO' | 'DOCUMENT'; fileName: string; fileUrl: string; mimeType: string }
   ) {
     await this.assertAuditorAccess(userId, userRole, centreId);
+    await this.assertPhysicalAuditUnlocked(userId, userRole, centreId);
 
     const existing = await prisma.centreMediaAsset.findFirst({
       where: { centreId, entityType: 'PHYSICAL_AUDIT', fieldKey: payload.fieldKey, isActive: true },

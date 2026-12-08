@@ -61,6 +61,7 @@ export default function AssignedCentresPage() {
             <thead>
               <tr>
                 <th>Assignment</th>
+                <th>Audit Type &amp; Priority</th>
                 <th>Centre ID &amp; Name</th>
                 <th>Location</th>
                 <th>Nodes (Actual / Exam)</th>
@@ -100,6 +101,26 @@ export default function AssignedCentresPage() {
                         {a.project?.name && (
                           <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{a.project.name}</div>
                         )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span
+                            className="badge"
+                            style={{
+                              background: a.auditType === 'PHYSICAL' ? '#fef3c7' : '#eff6ff',
+                              color: a.auditType === 'PHYSICAL' ? '#92400e' : '#1e40af',
+                              fontWeight: 700,
+                              fontSize: '0.72rem',
+                              width: 'fit-content',
+                            }}
+                          >
+                            {a.auditType === 'PHYSICAL' ? 'Physical Audit' : 'Online Audit'}
+                          </span>
+                          <span style={{ fontSize: '0.74rem', color: '#475569' }}>
+                            Priority: <strong>{a.priority || 'Medium'}</strong>
+                            {a.auditType === 'PHYSICAL' && (a.isPhysicalLocked ? ' • Locked' : ' • Unlocked')}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem', color: '#1e40af' }}>

@@ -37,6 +37,9 @@ export default function CenterFormCheckingPage() {
   const [submittingKey, setSubmittingKey] = useState('');
   const [reworkTarget, setReworkTarget] = useState(null);
   const [reworkRemark, setReworkRemark] = useState('');
+  const [onlineOutcomeModal, setOnlineOutcomeModal] = useState(false);
+  const [onlineOutcomeRemarks, setOnlineOutcomeRemarks] = useState('');
+  const [completingOnline, setCompletingOnline] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -125,6 +128,35 @@ export default function CenterFormCheckingPage() {
       showToast(err?.data?.error?.message || err?.message || 'Failed to save check status.', 'error');
     } finally {
       setSubmittingKey('');
+    }
+  };
+
+  const handleCompleteOnline = async (outcome, remarks = '') => {
+    if (!selectedCentreId) return;
+    if (outcome === 'REWORK_REQUIRED' && !remarks.trim()) {
+      showToast('Please enter remarks explaining the rework required.', 'error');
+      return;
+    }
+    setCompletingOnline(true);
+    try {
+      const res = await apiClient.post(ENDPOINTS.AUDITS.ONLINE_COMPLETE(selectedCentreId), {
+        outcome,
+        remarks: remarks.trim() || undefined,
+      });
+      if (res?.success) {
+        showToast(
+          outcome === 'ONLINE_VERIFICATION_COMPLETE'
+            ? 'Online Verification marked Complete! Ready for PM Review.'
+            : 'Centre flagged as Rework Required.'
+        );
+        setOnlineOutcomeModal(false);
+        setOnlineOutcomeRemarks('');
+        loadCentreForm(selectedCentreId);
+      }
+    } catch (err) {
+      showToast(err?.data?.error?.message || err?.message || 'Failed to update online audit status.', 'error');
+    } finally {
+      setCompletingOnline(false);
     }
   };
 
@@ -308,6 +340,48 @@ export default function CenterFormCheckingPage() {
           Select an assigned centre above to begin field-level verification.
         </div>
       ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
+            style={{
+              padding: '12px 16px',
+              borderRadius: 8,
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div style={{ fontSize: '0.84rem', color: '#1e3a8a' }}>
+              <strong>Online Audit (Unlocked):</strong> No geofence/location restriction applies. Verify fields/attachments below, then finalize Online Verification or flag Rework Required.
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                disabled={completingOnline}
+                onClick={() => {
+                  setOnlineOutcomeModal(true);
+                  setOnlineOutcomeRemarks('');
+                }}
+                style={{ color: '#dc2626', borderColor: '#fca5a5' }}
+              >
+                <AlertTriangle size={13} /> Mistake Found (Rework Required)
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={completingOnline}
+                onClick={() => handleCompleteOnline('ONLINE_VERIFICATION_COMPLETE')}
+                style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff' }}
+              >
+                <CheckCircle2 size={13} /> Everything Right (Online Verification Complete)
+              </button>
+            </div>
+          </div>
+
         <div className="card" style={{ overflow: 'hidden' }}>
           {/* Module Tabs */}
           <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0', overflowX: 'auto', padding: '0 16px', gap: 6, background: '#f8fafc' }}>
@@ -496,6 +570,7 @@ export default function CenterFormCheckingPage() {
             )}
           </div>
         </div>
+        </div>
       )}
 
       {/* Rework Remark Modal */}
@@ -541,6 +616,48 @@ export default function CenterFormCheckingPage() {
                   style={{ background: '#dc2626', borderColor: '#dc2626', color: '#fff' }}
                 >
                   {submittingKey ? 'Saving...' : 'Submit Rework'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {onlineOutcomeModal && (
+        <div className="modal-backdrop" style={{ zIndex: 1250 }} onClick={() => setOnlineOutcomeModal(false)}>
+          <div className="modal" style={{ maxWidth: 460, background: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title" style={{ color: '#dc2626' }}>Online Audit — Rework Required</h3>
+              <button type="button" className="btn-ghost" onClick={() => setOnlineOutcomeModal(false)}><X size={16} /></button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCompleteOnline('REWORK_REQUIRED', onlineOutcomeRemarks);
+              }}
+            >
+              <div className="modal-body">
+                <div className="form-group">
+                  <label className="form-label" style={{ fontWeight: 600 }}>Rework Summary Remarks *</label>
+                  <textarea
+                    className="form-control"
+                    rows={3}
+                    value={onlineOutcomeRemarks}
+                    onChange={(e) => setOnlineOutcomeRemarks(e.target.value)}
+                    placeholder="Describe the mistakes found so the centre can fix and resubmit..."
+                    required
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setOnlineOutcomeModal(false)}>Cancel</button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={completingOnline}
+                  style={{ background: '#dc2626', borderColor: '#dc2626', color: '#fff' }}
+                >
+                  {completingOnline ? 'Submitting...' : 'Confirm Rework Required'}
                 </button>
               </div>
             </form>
