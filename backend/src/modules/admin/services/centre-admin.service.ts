@@ -319,6 +319,7 @@ export class CentreAdminService {
           contacts: true,
           capacity: true,
           documents: {
+            where: { isActive: true },
             orderBy: { createdAt: 'desc' },
             select: {
               id: true,

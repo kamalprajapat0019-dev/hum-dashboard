@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, AlertOctagon, RefreshCw, ClipboardCheck, ShieldCheck, AlertCircle, Loader2, Building2 } from 'lucide-react';
+import { AlertOctagon, RefreshCw, ClipboardCheck, ShieldCheck, AlertCircle, Loader2, Building2 } from 'lucide-react';
 import { KpiCard, StatusBadge, LastUpdated } from '@/components/common';
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
 
 export default function AuditorDashboard() {
-  const navigate = useNavigate();
   const [centres, setCentres] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -50,9 +48,6 @@ export default function AuditorDashboard() {
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             </button>
             <LastUpdated />
-            <button className="btn btn-primary btn-sm" onClick={() => navigate('/auditor/audits')}>
-              <AlertOctagon size={13} /> Record Finding
-            </button>
           </div>
         </div>
       </div>
@@ -126,9 +121,6 @@ export default function AuditorDashboard() {
       <div className="card">
         <div className="card-header">
           <span className="card-title">Centre Audit Master Registry</span>
-          <button className="btn btn-ghost btn-sm" style={{ gap: 4 }} onClick={() => navigate('/auditor/audits')}>
-            All Audits <ArrowRight size={12} />
-          </button>
         </div>
         <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
           <table>
@@ -140,20 +132,19 @@ export default function AuditorDashboard() {
                 <th>Audit / Onboarding Status</th>
                 <th>Eligibility Status</th>
                 <th>Capacity</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
                     <Loader2 className="animate-spin" size={22} style={{ margin: '0 auto 8px', display: 'block' }} />
                     Loading assigned centres from database...
                   </td>
                 </tr>
               ) : centres.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
                     No audit records or venues found in MySQL database.
                   </td>
                 </tr>
@@ -182,14 +173,6 @@ export default function AuditorDashboard() {
                     </td>
                     <td style={{ fontSize: '0.8125rem' }}>
                       <strong>{c.capacity?.examNodes || 0}</strong> nodes
-                    </td>
-                    <td>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => navigate('/auditor/audits')}
-                      >
-                        Inspect
-                      </button>
                     </td>
                   </tr>
                 ))

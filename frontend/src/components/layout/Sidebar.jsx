@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, FolderOpen, Building2, ShieldCheck,
   BookOpen, FileText, ClipboardCheck, Truck, Receipt, Settings,
-  ChevronLeft, ChevronRight, X, BarChart3, Bell, Lock,
+  ChevronLeft, ChevronRight, ChevronDown, X, BarChart3, Bell, Lock,
   CalendarCheck, FileWarning, AlertCircle, IndianRupee, Upload,
   MessageSquare, CheckSquare, History, Home, Briefcase, UserCheck,
   BookMarked, FileBadge, Calculator, LogOut, Menu
@@ -15,6 +15,7 @@ import { DEFAULT_ROLE_ROUTES as DASHBOARD_ROOTS, normalizeRole } from '../../con
 
 export default function Sidebar({ mobileOpen, onMobileClose }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState({});
   const { user, logout, ROLE_LABELS: RL } = useAuth();
   const location = useLocation();
 
@@ -48,6 +49,10 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   const roleColor = ROLE_COLORS[normalizedRole] || ROLE_COLORS[user.role] || '#1e40af';
   const roleLabel = RL[normalizedRole] || RL[user.role] || 'User';
   const dashboardRoot = DASHBOARD_ROOTS[normalizedRole] || DASHBOARD_ROOTS[user.role] || '/';
+
+  const toggleGroup = (key) => {
+    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <>
@@ -110,6 +115,59 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           <ul className="sidebar__menu" role="list">
             {menuItems.map((item) => {
               const Icon = item.icon;
+              if (Array.isArray(item.children) && item.children.length > 0) {
+                const groupKey = item.key || item.label;
+                const hasActiveChild = item.children.some(
+                  (c) => location.pathname === c.path || location.pathname.startsWith(c.path)
+                );
+                const isExpanded = expandedGroups[groupKey] ?? (hasActiveChild || true);
+                return (
+                  <li key={groupKey}>
+                    <button
+                      type="button"
+                      className={`sidebar__item sidebar__group-btn ${hasActiveChild ? 'sidebar__item--active' : ''}`}
+                      onClick={() => toggleGroup(groupKey)}
+                      title={collapsed ? item.label : undefined}
+                      style={{ width: '100%', background: hasActiveChild ? 'rgba(37, 99, 235, 0.16)' : 'transparent', cursor: 'pointer', textAlign: 'left' }}
+                    >
+                      <span className="sidebar__item-icon">
+                        <Icon size={16} strokeWidth={hasActiveChild ? 2.5 : 2} />
+                      </span>
+                      {!collapsed && (
+                        <>
+                          <span className="sidebar__item-label" style={{ flex: 1 }}>{item.label}</span>
+                          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        </>
+                      )}
+                    </button>
+                    {!collapsed && isExpanded && (
+                      <ul className="sidebar__submenu" role="list" style={{ listStyle: 'none', padding: '2px 0 4px 20px', margin: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {item.children.map((child) => {
+                          const ChildIcon = child.icon;
+                          const isChildActive = location.pathname === child.path || location.pathname.startsWith(child.path);
+                          return (
+                            <li key={child.path}>
+                              <NavLink
+                                to={child.path}
+                                className={`sidebar__item ${isChildActive ? 'sidebar__item--active' : ''}`}
+                                onClick={onMobileClose}
+                                style={{ fontSize: '0.78rem', padding: '6px 10px' }}
+                              >
+                                <span className="sidebar__item-icon">
+                                  <ChildIcon size={14} strokeWidth={isChildActive ? 2.5 : 2} />
+                                </span>
+                                <span className="sidebar__item-label">{child.label}</span>
+                                {isChildActive && <span className="sidebar__item-active-bar" />}
+                              </NavLink>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              }
+
               const isActive = location.pathname === item.path ||
                 (item.path !== dashboardRoot && location.pathname.startsWith(item.path));
               return (

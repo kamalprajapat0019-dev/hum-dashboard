@@ -51,11 +51,12 @@ export const ROUTES = {
 
   AUDITOR: {
     DASHBOARD: '/auditor',
-    AUDITS: '/auditor/audits',
-    SCAN: '/auditor/scan',
-    MOCK: '/auditor/mock',
-    FINDINGS: '/auditor/findings',
-    NOTIFICATIONS: '/auditor/notifications',
+    ASSIGNED_CENTRES: '/auditor/assigned-centres',
+    ONLINE_FORM_CHECKING: '/auditor/online/form-checking',
+    ONLINE_IP_SCANNING: '/auditor/online/ip-scanning',
+    PHYSICAL_IP_SCANNING: '/auditor/physical/ip-scanning',
+    PHYSICAL_AUDIT_FORM: '/auditor/physical/audit-form',
+    REWORK_HISTORY: '/auditor/rework-history',
   },
 
   OPS: {

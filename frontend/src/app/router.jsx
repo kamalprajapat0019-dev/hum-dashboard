@@ -31,9 +31,11 @@ import BookingLockingPage from '../features/bookings/BookingLockingPage';
 import ConsentManagementPage from '../features/consent/ConsentManagementPage';
 import DocumentReviewPage from '../features/documents/DocumentReviewPage';
 import AuditAssignmentsPage from '../features/audits/AuditAssignmentsPage';
-import FindingsEvidencePage from '../features/audits/FindingsEvidencePage';
-import MockStatusPage from '../features/audits/MockStatusPage';
-import TechnicalScanPage from '../features/technical-scans/TechnicalScanPage';
+import AssignedCentresPage from '../features/audits/AssignedCentresPage';
+import CenterFormCheckingPage from '../features/audits/CenterFormCheckingPage';
+import AuditorIpScanningPage from '../features/audits/AuditorIpScanningPage';
+import PhysicalAuditFormPage from '../features/audits/PhysicalAuditFormPage';
+import CentreReworkHistoryPage from '../features/audits/CentreReworkHistoryPage';
 import AllocationManagementPage from '../features/allocations/AllocationManagementPage';
 import ReadinessExamPage from '../features/readiness/ReadinessExamPage';
 import IncidentManagementPage from '../features/incidents/IncidentManagementPage';
@@ -185,11 +187,37 @@ export function AppRouter() {
           <DashboardLayout><AuditorDashboard /></DashboardLayout>
         </ProtectedRoute>
       } />
-      <Route path={ROUTES.AUDITOR.AUDITS} element={<ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}><DashboardLayout><AuditAssignmentsPage /></DashboardLayout></ProtectedRoute>} />
-      <Route path={ROUTES.AUDITOR.SCAN} element={<ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}><DashboardLayout><TechnicalScanPage /></DashboardLayout></ProtectedRoute>} />
-      <Route path={ROUTES.AUDITOR.MOCK} element={<ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}><DashboardLayout><MockStatusPage /></DashboardLayout></ProtectedRoute>} />
-      <Route path={ROUTES.AUDITOR.FINDINGS} element={<ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}><DashboardLayout><FindingsEvidencePage /></DashboardLayout></ProtectedRoute>} />
-      <Route path={ROUTES.AUDITOR.NOTIFICATIONS} element={<ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}><DashboardLayout><NotificationCenterPage /></DashboardLayout></ProtectedRoute>} />
+      <Route path={ROUTES.AUDITOR.ASSIGNED_CENTRES} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><AssignedCentresPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.AUDITOR.ONLINE_FORM_CHECKING} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><CenterFormCheckingPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.AUDITOR.ONLINE_IP_SCANNING} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><AuditorIpScanningPage mode="online" /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.AUDITOR.PHYSICAL_IP_SCANNING} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><AuditorIpScanningPage mode="physical" /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.AUDITOR.PHYSICAL_AUDIT_FORM} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><PhysicalAuditFormPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path={ROUTES.AUDITOR.REWORK_HISTORY} element={
+        <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.ADMIN]}>
+          <DashboardLayout><CentreReworkHistoryPage /></DashboardLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/auditor/*" element={<Navigate to={ROUTES.AUDITOR.DASHBOARD} replace />} />
 
       {/* ── OPERATIONS ROUTES ── */}
       <Route path={ROUTES.OPS.DASHBOARD} element={

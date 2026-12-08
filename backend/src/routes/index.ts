@@ -3,6 +3,7 @@ import authRoutes from '../modules/auth/auth.routes.js';
 import adminRoutes from '../modules/admin/admin.routes.js';
 import centreRoutes from '../modules/centre/centre.routes.js';
 import notificationRoutes from '../modules/notifications/notification.routes.js';
+import auditRoutes from '../modules/audits/audit.routes.js';
 import { verifyDatabaseConnection } from '../config/database.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -43,5 +44,6 @@ router.use('/auth', authRoutes);
 router.use('/admin', adminRoutes);
 router.use('/centre', centreRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/audits', auditRoutes);
 
 export default router;

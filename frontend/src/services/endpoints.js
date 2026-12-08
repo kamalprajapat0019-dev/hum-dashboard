@@ -41,10 +41,14 @@ export const ENDPOINTS = {
     LOCK: (id) => `/bookings/${id}/lock`,
   },
   AUDITS: {
-    ASSIGNMENTS: '/audits/assignments',
-    SCANS: '/audits/technical-scans',
-    MOCKS: '/audits/mock-status',
-    FINDINGS: '/audits/findings',
+    ASSIGNED_CENTRES: '/audits/assigned-centres',
+    FORM_CHECK: (centreId) => `/audits/centres/${centreId}/form-check`,
+    FIELD_CHECK: (centreId) => `/audits/centres/${centreId}/field-check`,
+    IP_SCAN: (centreId) => `/audits/centres/${centreId}/ip-scan`,
+    PHYSICAL_AUDIT: (centreId) => `/audits/centres/${centreId}/physical-audit`,
+    PHYSICAL_AUDIT_UPLOAD: (centreId) => `/audits/centres/${centreId}/physical-audit/upload`,
+    REWORK_HISTORY: '/audits/rework-history',
+    REVIEW_REWORK: (centreId) => `/audits/rework-history/${centreId}/review`,
   },
   ALLOCATIONS: {
     LIST: '/allocations',

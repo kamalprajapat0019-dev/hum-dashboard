@@ -1414,42 +1414,36 @@ export class CentreService {
     const doc = await this.runSerializedForCentre(centre.id, () =>
       this.withDeadlockRetry(async () => {
         const existingDoc = await prisma.centreDocument.findFirst({
-          where: { centreId: centre.id, documentType: payload.documentType },
+          where: { centreId: centre.id, documentType: payload.documentType, isActive: true },
+          orderBy: { version: 'desc' },
         });
 
         const version = existingDoc ? existingDoc.version + 1 : 1;
 
         return prisma.$transaction(
           async (tx) => {
-            let savedDoc;
+            const savedDoc = await tx.centreDocument.create({
+              data: {
+                centreId: centre.id,
+                documentType: payload.documentType,
+                documentName: payload.documentName || payload.documentType,
+                fileName: payload.fileName,
+                fileUrl: resolvedFileUrl,
+                fileSize: payload.fileSize || 0,
+                mimeType: payload.mimeType || 'application/pdf',
+                status: 'Pending',
+                version,
+                isActive: true,
+                uploadedById: userId,
+              },
+            });
+
             if (existingDoc) {
-              savedDoc = await tx.centreDocument.update({
+              await tx.centreDocument.update({
                 where: { id: existingDoc.id },
                 data: {
-                  fileName: payload.fileName,
-                  fileUrl: resolvedFileUrl,
-                  fileSize: payload.fileSize || 0,
-                  mimeType: payload.mimeType || 'application/pdf',
-                  status: 'Pending',
-                  rejectionReason: null,
-                  remarks: null,
-                  version,
-                  verifiedAt: null,
-                  verifiedBy: null,
-                },
-              });
-            } else {
-              savedDoc = await tx.centreDocument.create({
-                data: {
-                  centreId: centre.id,
-                  documentType: payload.documentType,
-                  documentName: payload.documentName || payload.documentType,
-                  fileName: payload.fileName,
-                  fileUrl: resolvedFileUrl,
-                  fileSize: payload.fileSize || 0,
-                  mimeType: payload.mimeType || 'application/pdf',
-                  status: 'Pending',
-                  version: 1,
+                  isActive: false,
+                  replacedById: savedDoc.id,
                 },
               });
             }
@@ -2032,7 +2026,10 @@ export class CentreService {
       include: {
         contacts: true,
         capacity: true,
-        documents: true,
+        documents: {
+          where: { isActive: true },
+          orderBy: { createdAt: 'desc' },
+        },
         infrastructure: true,
         bankAccount: true,
       },
