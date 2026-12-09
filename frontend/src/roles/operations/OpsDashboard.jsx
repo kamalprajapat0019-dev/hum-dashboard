@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip
@@ -59,17 +59,25 @@ export default function OpsDashboard() {
     loadData();
   }, [loadData]);
 
-  const approvedCentres = centres.filter(c => (c.centreStatus || c.centre_status) === 'Approved');
-  const draftCentres = centres.filter(c => (c.centreStatus || c.centre_status) === 'Draft');
-  const activeCentres = centres.filter(c => (c.centreStatus || c.centre_status) === 'Active');
-  const inactiveCentres = centres.filter(c => (c.centreStatus || c.centre_status) === 'Rejected' || (c.centreStatus || c.centre_status) === 'Inactive');
-
-  const statusChartData = [
-    { name: 'Approved', value: approvedCentres.length, color: '#16a34a' },
-    { name: 'Active', value: activeCentres.length, color: '#2563eb' },
-    { name: 'Draft', value: draftCentres.length, color: '#d97706' },
-    { name: 'Inactive', value: inactiveCentres.length, color: '#dc2626' },
-  ].filter(d => d.value > 0);
+  const { approvedCentres, draftCentres, activeCentres, inactiveCentres, statusChartData } = useMemo(() => {
+    const approved = centres.filter((c) => (c.centreStatus || c.centre_status) === 'Approved');
+    const draft = centres.filter((c) => (c.centreStatus || c.centre_status) === 'Draft');
+    const active = centres.filter((c) => (c.centreStatus || c.centre_status) === 'Active');
+    const inactive = centres.filter((c) => (c.centreStatus || c.centre_status) === 'Rejected' || (c.centreStatus || c.centre_status) === 'Inactive');
+    const chart = [
+      { name: 'Approved', value: approved.length, color: '#16a34a' },
+      { name: 'Active', value: active.length, color: '#2563eb' },
+      { name: 'Draft', value: draft.length, color: '#d97706' },
+      { name: 'Inactive', value: inactive.length, color: '#dc2626' },
+    ].filter((d) => d.value > 0);
+    return {
+      approvedCentres: approved,
+      draftCentres: draft,
+      activeCentres: active,
+      inactiveCentres: inactive,
+      statusChartData: chart,
+    };
+  }, [centres]);
 
   return (
     <div>

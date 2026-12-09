@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { AlertOctagon, RefreshCw, ClipboardCheck, ShieldCheck, AlertCircle, Loader2, Building2 } from 'lucide-react';
 import { KpiCard, StatusBadge, LastUpdated } from '@/components/common';
 import { apiClient } from '@/services/apiClient';
@@ -31,9 +31,11 @@ export default function AuditorDashboard() {
     loadData();
   }, [loadData]);
 
-  const approvedCentres = centres.filter(c => (c.centreStatus || c.centre_status) === 'Approved');
-  const pendingReview = centres.filter(c => (c.centreStatus || c.centre_status) === 'Draft');
-  const blacklistedCentres = centres.filter(c => c.eligibilityStatus === 'Blacklisted');
+  const { approvedCentres, pendingReview, blacklistedCentres } = useMemo(() => ({
+    approvedCentres: centres.filter((c) => (c.centreStatus || c.centre_status) === 'Approved'),
+    pendingReview: centres.filter((c) => (c.centreStatus || c.centre_status) === 'Draft'),
+    blacklistedCentres: centres.filter((c) => c.eligibilityStatus === 'Blacklisted'),
+  }), [centres]);
 
   return (
     <div>

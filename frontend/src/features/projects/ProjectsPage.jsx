@@ -1,23 +1,23 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   FolderOpen, Plus, RefreshCw, CheckCircle2,
   AlertCircle, BookOpen, CalendarDays
 } from 'lucide-react';
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
-import ExamCalendarModal from '@/components/common/ExamCalendarModal';
-import ExamRequirementViewerPage from './ExamRequirementViewerPage';
-import {
-  ProjectKpiCards,
-  ExamKpiCards,
-  ProjectsTable,
-  ExamsTable,
-  ProjectFormModal,
-  ProjectViewModal,
-  ExamFormModal,
-  ManpowerModal,
-  DatesShiftsModal
-} from './components';
+import { SkeletonRows } from '@/components/feedback/SkeletonRows';
+import { ProjectKpiCards } from './components/ProjectKpiCards';
+import { ExamKpiCards } from './components/ExamKpiCards';
+import { ProjectsTable } from './components/ProjectsTable';
+import { ExamsTable } from './components/ExamsTable';
+
+const ExamCalendarModal = lazy(() => import('@/components/common/ExamCalendarModal'));
+const ExamRequirementViewerPage = lazy(() => import('./ExamRequirementViewerPage'));
+const ProjectFormModal = lazy(() => import('./components/ProjectFormModal').then((m) => ({ default: m.ProjectFormModal || m.default })));
+const ProjectViewModal = lazy(() => import('./components/ProjectViewModal').then((m) => ({ default: m.ProjectViewModal || m.default })));
+const ExamFormModal = lazy(() => import('./components/ExamFormModal').then((m) => ({ default: m.ExamFormModal || m.default })));
+const ManpowerModal = lazy(() => import('./components/ManpowerModal').then((m) => ({ default: m.ManpowerModal || m.default })));
+const DatesShiftsModal = lazy(() => import('./components/DatesShiftsModal').then((m) => ({ default: m.DatesShiftsModal || m.default })));
 
 const STAGES = [
   'Setup',
@@ -669,11 +669,13 @@ export default function ProjectsPage() {
   // If viewing an examination's full Excel workbook, render the dedicated spreadsheet viewer
   if (viewingExamRequirement) {
     return (
-      <ExamRequirementViewerPage
-        examId={viewingExamRequirement.id}
-        exam={viewingExamRequirement}
-        onBack={() => setViewingExamRequirement(null)}
-      />
+      <Suspense fallback={<SkeletonRows rows={6} cols={4} />}>
+        <ExamRequirementViewerPage
+          examId={viewingExamRequirement.id}
+          exam={viewingExamRequirement}
+          onBack={() => setViewingExamRequirement(null)}
+        />
+      </Suspense>
     );
   }
 
@@ -862,70 +864,92 @@ export default function ProjectsPage() {
       )}
 
       {/* ── Modals & Drawers ───────────────────────────────────────────────── */}
-      <ProjectFormModal
-        isOpen={showProjectModal}
-        onClose={() => setShowProjectModal(false)}
-        editingProject={editingProject}
-        projectForm={projectForm}
-        setProjectForm={setProjectForm}
-        clients={clients}
-        onSubmit={handleSaveProject}
-        submitting={submitting}
-        onAddDateRow={handleAddDateRow}
-        onRemoveDateRow={handleRemoveDateRow}
-        onDateRowChange={handleDateRowChange}
-      />
+      {showProjectModal && (
+        <Suspense fallback={null}>
+          <ProjectFormModal
+            isOpen={showProjectModal}
+            onClose={() => setShowProjectModal(false)}
+            editingProject={editingProject}
+            projectForm={projectForm}
+            setProjectForm={setProjectForm}
+            clients={clients}
+            onSubmit={handleSaveProject}
+            submitting={submitting}
+            onAddDateRow={handleAddDateRow}
+            onRemoveDateRow={handleRemoveDateRow}
+            onDateRowChange={handleDateRowChange}
+          />
+        </Suspense>
+      )}
 
-      <ProjectViewModal
-        isOpen={showViewProjectModal}
-        onClose={() => setShowViewProjectModal(false)}
-        viewingProject={viewingProject}
-        viewingProjectLoading={viewingProjectLoading}
-      />
+      {showViewProjectModal && (
+        <Suspense fallback={null}>
+          <ProjectViewModal
+            isOpen={showViewProjectModal}
+            onClose={() => setShowViewProjectModal(false)}
+            viewingProject={viewingProject}
+            viewingProjectLoading={viewingProjectLoading}
+          />
+        </Suspense>
+      )}
 
-      <ExamFormModal
-        isOpen={showExamModal}
-        onClose={() => {
-          setShowExamModal(false);
-          setEditingExam(null);
-        }}
-        editingExam={editingExam}
-        projects={projects}
-        examTypes={examTypes}
-        onSubmit={handleSaveExam}
-        submitting={submitting}
-      />
+      {showExamModal && (
+        <Suspense fallback={null}>
+          <ExamFormModal
+            isOpen={showExamModal}
+            onClose={() => {
+              setShowExamModal(false);
+              setEditingExam(null);
+            }}
+            editingExam={editingExam}
+            projects={projects}
+            examTypes={examTypes}
+            onSubmit={handleSaveExam}
+            submitting={submitting}
+          />
+        </Suspense>
+      )}
 
-      <ManpowerModal
-        isOpen={!!viewingManpowerExam}
-        onClose={() => setViewingManpowerExam(null)}
-        viewingManpowerExam={viewingManpowerExam}
-        onOpenEditExam={(exam) => {
-          setViewingManpowerExam(null);
-          handleOpenEditExam(exam);
-        }}
-        parseExamMeta={parseExamMeta}
-      />
+      {!!viewingManpowerExam && (
+        <Suspense fallback={null}>
+          <ManpowerModal
+            isOpen={!!viewingManpowerExam}
+            onClose={() => setViewingManpowerExam(null)}
+            viewingManpowerExam={viewingManpowerExam}
+            onOpenEditExam={(exam) => {
+              setViewingManpowerExam(null);
+              handleOpenEditExam(exam);
+            }}
+            parseExamMeta={parseExamMeta}
+          />
+        </Suspense>
+      )}
 
-      <DatesShiftsModal
-        isOpen={!!managingExamShifts}
-        onClose={() => setManagingExamShifts(null)}
-        managingExamShifts={managingExamShifts}
-        examDates={examDates}
-        loadingDates={loadingDates}
-        newDateForm={newDateForm}
-        setNewDateForm={setNewDateForm}
-        handleAddExamDate={handleAddExamDate}
-        handleDeleteExamDate={handleDeleteExamDate}
-        newShiftForm={newShiftForm}
-        setNewShiftForm={setNewShiftForm}
-        handleAddShift={handleAddShift}
-        handleDeleteShift={handleDeleteShift}
-      />
+      {!!managingExamShifts && (
+        <Suspense fallback={null}>
+          <DatesShiftsModal
+            isOpen={!!managingExamShifts}
+            onClose={() => setManagingExamShifts(null)}
+            managingExamShifts={managingExamShifts}
+            examDates={examDates}
+            loadingDates={loadingDates}
+            newDateForm={newDateForm}
+            setNewDateForm={setNewDateForm}
+            handleAddExamDate={handleAddExamDate}
+            handleDeleteExamDate={handleDeleteExamDate}
+            newShiftForm={newShiftForm}
+            setNewShiftForm={setNewShiftForm}
+            handleAddShift={handleAddShift}
+            handleDeleteShift={handleDeleteShift}
+          />
+        </Suspense>
+      )}
 
       {/* Annual Examination Calendar Modal */}
       {showCalendarModal && (
-        <ExamCalendarModal onClose={() => setShowCalendarModal(false)} />
+        <Suspense fallback={null}>
+          <ExamCalendarModal onClose={() => setShowCalendarModal(false)} />
+        </Suspense>
       )}
     </div>
   );

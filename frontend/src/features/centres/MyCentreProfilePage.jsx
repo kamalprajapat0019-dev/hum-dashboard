@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants/routes';
 import {
@@ -10,18 +10,41 @@ import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
 import { resolvePreviewResource } from '@/utils/documentPreview';
 import { StatusBadge, LastUpdated } from '@/components/common';
-import {
-  Submodule1BasicInfo,
-  Submodule2Personnel,
-  Submodule3Documents,
-  Submodule4BuildingInfra,
-  Submodule5PowerNetwork,
-  Submodule6BankDetails,
-  ApplicationPreviewModal,
-  SUBMODULE_KEYS,
-  normalizeCentreType,
-  evaluateSubmoduleCompleteness,
-} from './components/profile-submodules';
+import { SkeletonRows } from '@/components/feedback/SkeletonRows';
+import { Submodule1BasicInfo } from './components/profile-submodules/Submodule1BasicInfo';
+import { SUBMODULE_KEYS, normalizeCentreType } from './components/profile-submodules/constants';
+import { evaluateSubmoduleCompleteness } from './components/profile-submodules/completeness';
+
+const Submodule2Personnel = lazy(() =>
+  import('./components/profile-submodules/Submodule2Personnel').then((m) => ({
+    default: m.Submodule2Personnel || m.default,
+  }))
+);
+const Submodule3Documents = lazy(() =>
+  import('./components/profile-submodules/Submodule3Documents').then((m) => ({
+    default: m.Submodule3Documents || m.default,
+  }))
+);
+const Submodule4BuildingInfra = lazy(() =>
+  import('./components/profile-submodules/Submodule4BuildingInfra').then((m) => ({
+    default: m.Submodule4BuildingInfra || m.default,
+  }))
+);
+const Submodule5PowerNetwork = lazy(() =>
+  import('./components/profile-submodules/Submodule5PowerNetwork').then((m) => ({
+    default: m.Submodule5PowerNetwork || m.default,
+  }))
+);
+const Submodule6BankDetails = lazy(() =>
+  import('./components/profile-submodules/Submodule6BankDetails').then((m) => ({
+    default: m.Submodule6BankDetails || m.default,
+  }))
+);
+const ApplicationPreviewModal = lazy(() =>
+  import('./components/profile-submodules/ApplicationPreviewModal').then((m) => ({
+    default: m.ApplicationPreviewModal || m.default,
+  }))
+);
 
 const SUBMODULE_CONFIG = [
   { id: 1, key: SUBMODULE_KEYS.BASIC_INFO, label: 'Basic Info', icon: Building2 },
@@ -1145,83 +1168,93 @@ export default function MyCentreProfilePage() {
         )}
 
         {activeTab === 2 && (
-          <Submodule2Personnel
-            personnel={personnel}
-            setPersonnel={setPersonnel}
-            isReadOnly={isReadOnly}
-            reviewStatus={currentReview.status}
-            reworkReason={currentReview.reworkReason}
-            mediaAssets={mediaAssets}
-            onUploadMedia={handleUploadMedia}
-            onViewDocument={handleViewDocument}
-            validationErrors={validationErrors}
-          />
+          <Suspense fallback={<SkeletonRows rows={6} cols={2} />}>
+            <Submodule2Personnel
+              personnel={personnel}
+              setPersonnel={setPersonnel}
+              isReadOnly={isReadOnly}
+              reviewStatus={currentReview.status}
+              reworkReason={currentReview.reworkReason}
+              mediaAssets={mediaAssets}
+              onUploadMedia={handleUploadMedia}
+              onViewDocument={handleViewDocument}
+              validationErrors={validationErrors}
+            />
+          </Suspense>
         )}
 
         {activeTab === 3 && (
-          <Submodule3Documents
-            documents={documents}
-            centreType={basicInfo.centreType}
-            organizationType={basicInfo.organizationType}
-            isReadOnly={isReadOnly}
-            reviewStatus={currentReview.status}
-            reworkReason={currentReview.reworkReason}
-            onUploadDocument={handleUploadDocument}
-            onDeleteDocument={handleDeleteDocument}
-            onViewDocument={handleViewDocument}
-            uploadingDocType={uploadingDocTypes[0] || null}
-            uploadingDocTypes={uploadingDocTypes}
-          />
+          <Suspense fallback={<SkeletonRows rows={6} cols={2} />}>
+            <Submodule3Documents
+              documents={documents}
+              centreType={basicInfo.centreType}
+              organizationType={basicInfo.organizationType}
+              isReadOnly={isReadOnly}
+              reviewStatus={currentReview.status}
+              reworkReason={currentReview.reworkReason}
+              onUploadDocument={handleUploadDocument}
+              onDeleteDocument={handleDeleteDocument}
+              onViewDocument={handleViewDocument}
+              uploadingDocType={uploadingDocTypes[0] || null}
+              uploadingDocTypes={uploadingDocTypes}
+            />
+          </Suspense>
         )}
 
         {activeTab === 4 && (
-          <Submodule4BuildingInfra
-            infrastructure={infrastructure}
-            setInfrastructure={setInfrastructure}
-            buildings={buildings}
-            setBuildings={setBuildings}
-            isReadOnly={isReadOnly}
-            reviewStatus={currentReview.status}
-            reworkReason={currentReview.reworkReason}
-            onUploadDocument={handleUploadDocument}
-            onDeleteDocument={handleDeleteDocument}
-            onViewDocument={handleViewDocument}
-            onUploadMedia={handleUploadMedia}
-            onDeleteMedia={handleDeleteMedia}
-            documents={documents}
-            mediaAssets={mediaAssets}
-          />
+          <Suspense fallback={<SkeletonRows rows={6} cols={2} />}>
+            <Submodule4BuildingInfra
+              infrastructure={infrastructure}
+              setInfrastructure={setInfrastructure}
+              buildings={buildings}
+              setBuildings={setBuildings}
+              isReadOnly={isReadOnly}
+              reviewStatus={currentReview.status}
+              reworkReason={currentReview.reworkReason}
+              onUploadDocument={handleUploadDocument}
+              onDeleteDocument={handleDeleteDocument}
+              onViewDocument={handleViewDocument}
+              onUploadMedia={handleUploadMedia}
+              onDeleteMedia={handleDeleteMedia}
+              documents={documents}
+              mediaAssets={mediaAssets}
+            />
+          </Suspense>
         )}
 
         {activeTab === 5 && (
-          <Submodule5PowerNetwork
-            powerNetwork={powerNetwork}
-            setPowerNetwork={setPowerNetwork}
-            isReadOnly={isReadOnly}
-            reviewStatus={currentReview.status}
-            reworkReason={currentReview.reworkReason}
-            onUploadDocument={handleUploadDocument}
-            onDeleteDocument={handleDeleteDocument}
-            onViewDocument={handleViewDocument}
-            onUploadMedia={handleUploadMedia}
-            onDeleteMedia={handleDeleteMedia}
-            documents={documents}
-            mediaAssets={mediaAssets}
-          />
+          <Suspense fallback={<SkeletonRows rows={6} cols={2} />}>
+            <Submodule5PowerNetwork
+              powerNetwork={powerNetwork}
+              setPowerNetwork={setPowerNetwork}
+              isReadOnly={isReadOnly}
+              reviewStatus={currentReview.status}
+              reworkReason={currentReview.reworkReason}
+              onUploadDocument={handleUploadDocument}
+              onDeleteDocument={handleDeleteDocument}
+              onViewDocument={handleViewDocument}
+              onUploadMedia={handleUploadMedia}
+              onDeleteMedia={handleDeleteMedia}
+              documents={documents}
+              mediaAssets={mediaAssets}
+            />
+          </Suspense>
         )}
 
         {activeTab === 6 && (
-          <Submodule6BankDetails
-            bank={bank}
-            setBank={setBank}
-            isReadOnly={isReadOnly}
-            reviewStatus={currentReview.status}
-            reworkReason={currentReview.reworkReason}
-            onUploadProof={handleUploadDocument}
-            onViewDocument={handleViewDocument}
-            uploadingProof={uploadingBankProof}
-            validationErrors={validationErrors}
-          />
+          <Suspense fallback={<SkeletonRows rows={6} cols={2} />}>
+            <Submodule6BankDetails
+              bank={bank}
+              setBank={setBank}
+              isReadOnly={isReadOnly}
+              reviewStatus={currentReview.status}
+              reworkReason={currentReview.reworkReason}
+              onUploadProof={handleUploadDocument}
+              onViewDocument={handleViewDocument}
+              uploadingProof={uploadingBankProof}
+              validationErrors={validationErrors}
+            />
+          </Suspense>
         )}
       </div>
 
@@ -1387,26 +1420,30 @@ export default function MyCentreProfilePage() {
       )}
 
       {/* ── Complete Application Preview & Final Submit Modal ── */}
-      <ApplicationPreviewModal
-        isOpen={showSubmitModal}
-        onClose={() => {
-          if (!submitting) {
-            setSubmitError(null);
-            setShowSubmitModal(false);
-          }
-        }}
-        onConfirmSubmit={handleFinalSubmit}
-        submitting={submitting}
-        submitError={submitError}
-        basicInfo={basicInfo}
-        personnel={personnel}
-        documents={documents}
-        infrastructure={infrastructure}
-        buildings={buildings}
-        powerNetwork={powerNetwork}
-        bank={bank}
-        mediaAssets={mediaAssets}
-      />
+      {showSubmitModal && (
+        <Suspense fallback={null}>
+          <ApplicationPreviewModal
+            isOpen={showSubmitModal}
+            onClose={() => {
+              if (!submitting) {
+                setSubmitError(null);
+                setShowSubmitModal(false);
+              }
+            }}
+            onConfirmSubmit={handleFinalSubmit}
+            submitting={submitting}
+            submitError={submitError}
+            basicInfo={basicInfo}
+            personnel={personnel}
+            documents={documents}
+            infrastructure={infrastructure}
+            buildings={buildings}
+            powerNetwork={powerNetwork}
+            bank={bank}
+            mediaAssets={mediaAssets}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

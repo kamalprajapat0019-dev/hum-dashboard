@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -70,28 +70,31 @@ export default function PMDashboard() {
     loadData();
   }, [loadData]);
 
-  const activeProjects = projects.filter(p => p.status === 'Active');
+  const activeProjects = useMemo(
+    () => projects.filter((p) => p.status === 'Active'),
+    [projects]
+  );
 
   // Compute live SLA distribution from database
-  const slaCounts = {
-    OnTrack: activeProjects.filter(p => p.slaHealth === 'OnTrack').length,
-    AtRisk: activeProjects.filter(p => p.slaHealth === 'AtRisk').length,
-    Delayed: activeProjects.filter(p => p.slaHealth === 'Delayed').length,
-  };
+  const slaCounts = useMemo(() => ({
+    OnTrack: activeProjects.filter((p) => p.slaHealth === 'OnTrack').length,
+    AtRisk: activeProjects.filter((p) => p.slaHealth === 'AtRisk').length,
+    Delayed: activeProjects.filter((p) => p.slaHealth === 'Delayed').length,
+  }), [activeProjects]);
 
-  const slaData = [
+  const slaData = useMemo(() => [
     { name: 'On Track', value: slaCounts.OnTrack, color: '#16a34a' },
     { name: 'At Risk',  value: slaCounts.AtRisk, color: '#d97706' },
     { name: 'Delayed',  value: slaCounts.Delayed, color: '#dc2626' },
-  ].filter(d => d.value > 0);
+  ].filter((d) => d.value > 0), [slaCounts]);
 
   // Compute live Coverage data from database projects
-  const coverageData = activeProjects.map(p => ({
+  const coverageData = useMemo(() => activeProjects.map((p) => ({
     name: p.name?.split('–')[0]?.trim() || p.projectCode,
     target: p.centreTarget || 0,
     booked: p._count?.bookings || 0,
     ready: 0,
-  }));
+  })), [activeProjects]);
 
   return (
     <div>

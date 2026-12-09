@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   Building2, Search, Filter, Eye, MapPin, RefreshCw, Download,
   CheckCircle2, Clock, AlertTriangle, ShieldCheck, X, Check,
@@ -11,11 +11,20 @@ import { useAuth } from '@/context/AuthContext';
 import { useClient } from '@/context/ClientContext';
 import { normalizeRole, ROLES } from '@/constants/roles';
 import { StatusBadge, ActionGroup, ViewAction, EditAction } from '@/components/common';
-import CentreProfileModal from './components/CentreProfileModal';
-import SendSignUpLinkModal from './components/profile-dialogs/SendSignUpLinkModal';
-import SignUpInvitesModal from './components/profile-dialogs/SignUpInvitesModal';
-import { AuditorModal } from './components/profile-dialogs/AuditorModal';
-import { ActivityLogModal } from './components/profile-dialogs/ActivityLogModal';
+
+const CentreProfileModal = lazy(() => import('./components/CentreProfileModal'));
+const SendSignUpLinkModal = lazy(() => import('./components/profile-dialogs/SendSignUpLinkModal'));
+const SignUpInvitesModal = lazy(() => import('./components/profile-dialogs/SignUpInvitesModal'));
+const AuditorModal = lazy(() =>
+  import('./components/profile-dialogs/AuditorModal').then((m) => ({
+    default: m.AuditorModal || m.default,
+  }))
+);
+const ActivityLogModal = lazy(() =>
+  import('./components/profile-dialogs/ActivityLogModal').then((m) => ({
+    default: m.ActivityLogModal || m.default,
+  }))
+);
 
 const STATUS_OPTIONS = [
   'All',
@@ -977,61 +986,79 @@ export default function CentresPage() {
 
       {/* ── Centre Full Profile Modal (8-Tab Admin Review) ── */}
       {selectedCentreProfile && (
-        <CentreProfileModal
-          key={`${selectedCentreProfile.id}_${isEditMode ? 'edit' : 'view'}`}
-          centre={selectedCentreProfile}
-          initialEditMode={isEditMode}
-          onClose={() => {
-            setSelectedCentreProfile(null);
-            setIsEditMode(false);
-          }}
-          onRefresh={() => {
-            loadSummary();
-            loadCentres();
-            if (selectedCentreProfile) {
-              handleViewProfile(selectedCentreProfile.id, isEditMode);
-            }
-          }}
-          currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : (user?.role || 'ADMIN'))}
-        />
+        <Suspense fallback={null}>
+          <CentreProfileModal
+            key={`${selectedCentreProfile.id}_${isEditMode ? 'edit' : 'view'}`}
+            centre={selectedCentreProfile}
+            initialEditMode={isEditMode}
+            onClose={() => {
+              setSelectedCentreProfile(null);
+              setIsEditMode(false);
+            }}
+            onRefresh={() => {
+              loadSummary();
+              loadCentres();
+              if (selectedCentreProfile) {
+                handleViewProfile(selectedCentreProfile.id, isEditMode);
+              }
+            }}
+            currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : (user?.role || 'ADMIN'))}
+          />
+        </Suspense>
       )}
 
       {/* ── FRD Sec. 4.1: Send Sign-Up Link Modal ── */}
-      <SendSignUpLinkModal
-        isOpen={showSendSignUpModal}
-        onClose={() => setShowSendSignUpModal(false)}
-        onSuccess={() => {
-          loadSummary();
-          loadCentres();
-        }}
-      />
+      {showSendSignUpModal && (
+        <Suspense fallback={null}>
+          <SendSignUpLinkModal
+            isOpen={showSendSignUpModal}
+            onClose={() => setShowSendSignUpModal(false)}
+            onSuccess={() => {
+              loadSummary();
+              loadCentres();
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* ── FRD Sec. 4.1: Sign-Up Links & Follow-Up Modal ── */}
-      <SignUpInvitesModal
-        isOpen={showInvitesModal}
-        onClose={() => setShowInvitesModal(false)}
-      />
+      {showInvitesModal && (
+        <Suspense fallback={null}>
+          <SignUpInvitesModal
+            isOpen={showInvitesModal}
+            onClose={() => setShowInvitesModal(false)}
+          />
+        </Suspense>
+      )}
 
       {/* ── FRD Sec. 3.4: Assign Auditor Modal ── */}
-      <AuditorModal
-        isOpen={Boolean(auditorTargetCentre)}
-        onClose={() => setAuditorTargetCentre(null)}
-        centre={auditorTargetCentre}
-        currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
-        onSuccess={(_data, auditor) => {
-          showToast(`Auditor ${auditor?.name || ''} assigned to ${auditorTargetCentre?.centreName || 'centre'}.`);
-          loadSummary();
-          loadCentres();
-        }}
-      />
+      {Boolean(auditorTargetCentre) && (
+        <Suspense fallback={null}>
+          <AuditorModal
+            isOpen={Boolean(auditorTargetCentre)}
+            onClose={() => setAuditorTargetCentre(null)}
+            centre={auditorTargetCentre}
+            currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
+            onSuccess={(_data, auditor) => {
+              showToast(`Auditor ${auditor?.name || ''} assigned to ${auditorTargetCentre?.centreName || 'centre'}.`);
+              loadSummary();
+              loadCentres();
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* ── FRD Sec. 3.4: Centre Activity Log Modal ── */}
-      <ActivityLogModal
-        isOpen={Boolean(activityLogCentre)}
-        onClose={() => setActivityLogCentre(null)}
-        centre={activityLogCentre}
-        currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
-      />
+      {Boolean(activityLogCentre) && (
+        <Suspense fallback={null}>
+          <ActivityLogModal
+            isOpen={Boolean(activityLogCentre)}
+            onClose={() => setActivityLogCentre(null)}
+            centre={activityLogCentre}
+            currentUserRole={userRoleNormalized === ROLES.ADMIN ? 'ADMIN' : (userRoleNormalized === ROLES.OPERATIONS ? 'OPERATIONS' : 'PM')}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

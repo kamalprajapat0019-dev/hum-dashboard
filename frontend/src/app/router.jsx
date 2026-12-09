@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLES, DEFAULT_ROLE_ROUTES, normalizeRole } from '../constants/roles';
@@ -5,11 +6,12 @@ import { ROUTES } from '../constants/routes';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
 
-// Auth
+// Auth (eager for immediate first paint)
 import LoginPage from '../features/auth/pages/LoginPage';
 import SetNewPasswordPage from '../features/auth/pages/SetNewPasswordPage';
+import InviteRegisterPage from '../features/auth/pages/InviteRegisterPage';
 
-// Role Dashboards
+// Role Dashboards (eager for immediate role landing)
 import AdminDashboard from '../roles/admin/AdminDashboard';
 import PMDashboard from '../roles/project-manager/PMDashboard';
 import AuditorDashboard from '../roles/auditor/AuditorDashboard';
@@ -17,37 +19,36 @@ import OpsDashboard from '../roles/operations/OpsDashboard';
 import FinanceDashboard from '../roles/finance/FinanceDashboard';
 import CentreDashboard from '../roles/centre-user/CentreDashboard';
 
-// Feature Pages
-import ClientsPage from '../features/clients/ClientsPage';
-import ProjectsPage from '../features/projects/ProjectsPage';
-import CentresPage from '../features/centres/CentresPage';
-import MyCentreProfilePage from '../features/centres/MyCentreProfilePage';
-import CentrePoliciesPage from '../features/centres/CentrePoliciesPage';
-import InviteRegisterPage from '../features/auth/pages/InviteRegisterPage';
-import UsersPage from '../features/users/UsersPage';
-import EligibilityPage from '../features/eligibility/EligibilityPage';
-import ConfigPage from '../features/admin/ConfigPage';
-import BookingLockingPage from '../features/bookings/BookingLockingPage';
-import ConsentManagementPage from '../features/consent/ConsentManagementPage';
-import DocumentReviewPage from '../features/documents/DocumentReviewPage';
-import AuditAssignmentsPage from '../features/audits/AuditAssignmentsPage';
-import AssignedCentresPage from '../features/audits/AssignedCentresPage';
-import CenterFormCheckingPage from '../features/audits/CenterFormCheckingPage';
-import AuditorIpScanningPage from '../features/audits/AuditorIpScanningPage';
-import PhysicalAuditFormPage from '../features/audits/PhysicalAuditFormPage';
-import CentreReworkHistoryPage from '../features/audits/CentreReworkHistoryPage';
-import AllocationManagementPage from '../features/allocations/AllocationManagementPage';
-import ReadinessExamPage from '../features/readiness/ReadinessExamPage';
-import IncidentManagementPage from '../features/incidents/IncidentManagementPage';
-import InventoryPage from '../features/inventory/InventoryPage';
-import CostSheetPage from '../features/finance/CostSheetPage';
-import InvoiceManagementPage from '../features/finance/InvoiceManagementPage';
-import PaymentReconciliationPage from '../features/finance/PaymentReconciliationPage';
-import MISReportsPage from '../features/reports/MISReportsPage';
-import NotificationCenterPage from '../features/notifications/NotificationCenterPage';
-import MyProfilePage from '../features/account/MyProfilePage';
-import PreferencesPage from '../features/account/PreferencesPage';
-import HelpSupportPage from '../features/account/HelpSupportPage';
+// Feature Pages (lazy-loaded per route)
+const ClientsPage = lazy(() => import('../features/clients/ClientsPage'));
+const ProjectsPage = lazy(() => import('../features/projects/ProjectsPage'));
+const CentresPage = lazy(() => import('../features/centres/CentresPage'));
+const MyCentreProfilePage = lazy(() => import('../features/centres/MyCentreProfilePage'));
+const CentrePoliciesPage = lazy(() => import('../features/centres/CentrePoliciesPage'));
+const UsersPage = lazy(() => import('../features/users/UsersPage'));
+const EligibilityPage = lazy(() => import('../features/eligibility/EligibilityPage'));
+const ConfigPage = lazy(() => import('../features/admin/ConfigPage'));
+const BookingLockingPage = lazy(() => import('../features/bookings/BookingLockingPage'));
+const ConsentManagementPage = lazy(() => import('../features/consent/ConsentManagementPage'));
+const DocumentReviewPage = lazy(() => import('../features/documents/DocumentReviewPage'));
+const AuditAssignmentsPage = lazy(() => import('../features/audits/AuditAssignmentsPage'));
+const AssignedCentresPage = lazy(() => import('../features/audits/AssignedCentresPage'));
+const CenterFormCheckingPage = lazy(() => import('../features/audits/CenterFormCheckingPage'));
+const AuditorIpScanningPage = lazy(() => import('../features/audits/AuditorIpScanningPage'));
+const PhysicalAuditFormPage = lazy(() => import('../features/audits/PhysicalAuditFormPage'));
+const CentreReworkHistoryPage = lazy(() => import('../features/audits/CentreReworkHistoryPage'));
+const AllocationManagementPage = lazy(() => import('../features/allocations/AllocationManagementPage'));
+const ReadinessExamPage = lazy(() => import('../features/readiness/ReadinessExamPage'));
+const IncidentManagementPage = lazy(() => import('../features/incidents/IncidentManagementPage'));
+const InventoryPage = lazy(() => import('../features/inventory/InventoryPage'));
+const CostSheetPage = lazy(() => import('../features/finance/CostSheetPage'));
+const InvoiceManagementPage = lazy(() => import('../features/finance/InvoiceManagementPage'));
+const PaymentReconciliationPage = lazy(() => import('../features/finance/PaymentReconciliationPage'));
+const MISReportsPage = lazy(() => import('../features/reports/MISReportsPage'));
+const NotificationCenterPage = lazy(() => import('../features/notifications/NotificationCenterPage'));
+const MyProfilePage = lazy(() => import('../features/account/MyProfilePage'));
+const PreferencesPage = lazy(() => import('../features/account/PreferencesPage'));
+const HelpSupportPage = lazy(() => import('../features/account/HelpSupportPage'));
 
 /**
  * Route guard checking role access

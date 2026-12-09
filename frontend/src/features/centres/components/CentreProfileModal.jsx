@@ -1,30 +1,29 @@
-import { useState } from 'react';
+import { useState, useMemo, lazy, Suspense } from 'react';
 import {
   X, CheckCircle, AlertTriangle, FileText, Building2,
   Zap, Lock, CreditCard, History, UserCheck, Check,
   AlertCircle, Edit
 } from 'lucide-react';
 import { StatusBadge } from '@/components/common';
+import { SkeletonRows } from '@/components/feedback/SkeletonRows';
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
-import {
-  BasicTab,
-  PersonnelTab,
-  DocsTab,
-  BuildingTab,
-  PowerTab,
-  SafetyTab,
-  BankTab,
-  HistoryTab,
-} from './profile-tabs';
-import {
-  ApproveModal,
-  RejectModal,
-  AuditorModal,
-  DocActionModal,
-  BankActionModal,
-  DocPreviewModal,
-} from './profile-dialogs';
+import { BasicTab } from './profile-tabs/BasicTab';
+
+const PersonnelTab = lazy(() => import('./profile-tabs/PersonnelTab').then((m) => ({ default: m.PersonnelTab || m.default })));
+const DocsTab = lazy(() => import('./profile-tabs/DocsTab').then((m) => ({ default: m.DocsTab || m.default })));
+const BuildingTab = lazy(() => import('./profile-tabs/BuildingTab').then((m) => ({ default: m.BuildingTab || m.default })));
+const PowerTab = lazy(() => import('./profile-tabs/PowerTab').then((m) => ({ default: m.PowerTab || m.default })));
+const SafetyTab = lazy(() => import('./profile-tabs/SafetyTab').then((m) => ({ default: m.SafetyTab || m.default })));
+const BankTab = lazy(() => import('./profile-tabs/BankTab').then((m) => ({ default: m.BankTab || m.default })));
+const HistoryTab = lazy(() => import('./profile-tabs/HistoryTab').then((m) => ({ default: m.HistoryTab || m.default })));
+
+const ApproveModal = lazy(() => import('./profile-dialogs/ApproveModal').then((m) => ({ default: m.ApproveModal || m.default })));
+const RejectModal = lazy(() => import('./profile-dialogs/RejectModal').then((m) => ({ default: m.RejectModal || m.default })));
+const AuditorModal = lazy(() => import('./profile-dialogs/AuditorModal').then((m) => ({ default: m.AuditorModal || m.default })));
+const DocActionModal = lazy(() => import('./profile-dialogs/DocActionModal').then((m) => ({ default: m.DocActionModal || m.default })));
+const BankActionModal = lazy(() => import('./profile-dialogs/BankActionModal').then((m) => ({ default: m.BankActionModal || m.default })));
+const DocPreviewModal = lazy(() => import('./profile-dialogs/DocPreviewModal').then((m) => ({ default: m.DocPreviewModal || m.default })));
 
 export default function CentreProfileModal({
   centre,
@@ -95,24 +94,28 @@ export default function CentreProfileModal({
   const history = centre.activityHistory || [];
 
   // Categorize personnel contacts (supporting all CS / TCA / Superintendent variants)
-  const normRole = (pt) => String(pt || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const owner = contacts.find((c) => normRole(c.personType) === 'OWNER') || {};
-  const cs =
-    contacts.find((c) =>
-      [
-        'CENTRECS',
-        'TCA',
-        'TCACS',
-        'CS',
-        'CSTCA',
-        'CENTREHEADVENUECS',
-        'CENTRESUPERINTENDENT',
-        'SUPERINTENDENT',
-      ].includes(normRole(c.personType))
-    ) || {};
-  const it =
-    contacts.find((c) => ['ITPERSON', 'ITLEAD', 'ITADMIN'].includes(normRole(c.personType))) || {};
-  const electrician = contacts.find((c) => normRole(c.personType) === 'ELECTRICIAN') || {};
+  const { owner, cs, it, electrician } = useMemo(() => {
+    const normRole = (pt) => String(pt || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return {
+      owner: contacts.find((c) => normRole(c.personType) === 'OWNER') || {},
+      cs:
+        contacts.find((c) =>
+          [
+            'CENTRECS',
+            'TCA',
+            'TCACS',
+            'CS',
+            'CSTCA',
+            'CENTREHEADVENUECS',
+            'CENTRESUPERINTENDENT',
+            'SUPERINTENDENT',
+          ].includes(normRole(c.personType))
+        ) || {},
+      it:
+        contacts.find((c) => ['ITPERSON', 'ITLEAD', 'ITADMIN'].includes(normRole(c.personType))) || {},
+      electrician: contacts.find((c) => normRole(c.personType) === 'ELECTRICIAN') || {},
+    };
+  }, [contacts]);
 
   const latestOnlineAudit = (centre.audits || []).find(
     (a) => a.auditType === 'ONLINE' && (a.status === 'ONLINE_VERIFICATION_COMPLETE' || centre.centreStatus === 'Online Verification Complete')
@@ -508,69 +511,83 @@ export default function CentreProfileModal({
           )}
 
           {activeTab === 'personnel' && (
-            <PersonnelTab
-              owner={owner}
-              cs={cs}
-              it={it}
-              electrician={electrician}
-              setPreviewDocUrl={setPreviewDocUrl}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <PersonnelTab
+                owner={owner}
+                cs={cs}
+                it={it}
+                electrician={electrician}
+                setPreviewDocUrl={setPreviewDocUrl}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'docs' && (
-            <DocsTab
-              docs={docs}
-              canVerify={isPrivileged}
-              setPreviewDocUrl={setPreviewDocUrl}
-              setShowDocActionModal={setShowDocActionModal}
-              setDocRemarks={setDocRemarks}
-              setDocRejectionReason={setDocRejectionReason}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <DocsTab
+                docs={docs}
+                canVerify={isPrivileged}
+                setPreviewDocUrl={setPreviewDocUrl}
+                setShowDocActionModal={setShowDocActionModal}
+                setDocRemarks={setDocRemarks}
+                setDocRejectionReason={setDocRejectionReason}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'building' && (
-            <BuildingTab
-              inf={inf}
-              buildings={buildings}
-              mediaAssets={mediaAssets}
-              setPreviewDocUrl={setPreviewDocUrl}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <BuildingTab
+                inf={inf}
+                buildings={buildings}
+                mediaAssets={mediaAssets}
+                setPreviewDocUrl={setPreviewDocUrl}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'power' && (
-            <PowerTab
-              inf={inf}
-              capacity={capacity}
-              docs={docs}
-              mediaAssets={mediaAssets}
-              setPreviewDocUrl={setPreviewDocUrl}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <PowerTab
+                inf={inf}
+                capacity={capacity}
+                docs={docs}
+                mediaAssets={mediaAssets}
+                setPreviewDocUrl={setPreviewDocUrl}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'safety' && (
-            <SafetyTab
-              inf={inf}
-              docs={docs}
-              mediaAssets={mediaAssets}
-              setPreviewDocUrl={setPreviewDocUrl}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <SafetyTab
+                inf={inf}
+                docs={docs}
+                mediaAssets={mediaAssets}
+                setPreviewDocUrl={setPreviewDocUrl}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'bank' && (
-            <BankTab
-              bank={bank}
-              canVerify={isPrivileged}
-              showFullAccount={showFullAccount}
-              setShowFullAccount={setShowFullAccount}
-              setPreviewDocUrl={setPreviewDocUrl}
-              setShowBankActionModal={setShowBankActionModal}
-              setBankRemarks={setBankRemarks}
-              setBankRejectionReason={setBankRejectionReason}
-            />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <BankTab
+                bank={bank}
+                canVerify={isPrivileged}
+                showFullAccount={showFullAccount}
+                setShowFullAccount={setShowFullAccount}
+                setPreviewDocUrl={setPreviewDocUrl}
+                setShowBankActionModal={setShowBankActionModal}
+                setBankRemarks={setBankRemarks}
+                setBankRejectionReason={setBankRejectionReason}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'history' && (
-            <HistoryTab history={history} />
+            <Suspense fallback={<SkeletonRows rows={4} cols={3} />}>
+              <HistoryTab history={history} />
+            </Suspense>
           )}
         </div>
 
@@ -592,62 +609,86 @@ export default function CentreProfileModal({
       </div>
 
       {/* ── Dialog Modals for Admin Actions ── */}
-      <ApproveModal
-        isOpen={showApproveModal}
-        onClose={() => setShowApproveModal(false)}
-        centreName={centre.centreName}
-        remarks={approveRemarks}
-        setRemarks={setApproveRemarks}
-        onConfirm={handleApprove}
-        loading={loadingAction}
-      />
+      {showApproveModal && (
+        <Suspense fallback={null}>
+          <ApproveModal
+            isOpen={showApproveModal}
+            onClose={() => setShowApproveModal(false)}
+            centreName={centre.centreName}
+            remarks={approveRemarks}
+            setRemarks={setApproveRemarks}
+            onConfirm={handleApprove}
+            loading={loadingAction}
+          />
+        </Suspense>
+      )}
 
-      <RejectModal
-        isOpen={showRejectModal}
-        onClose={() => setShowRejectModal(false)}
-        reason={rejectReason}
-        setReason={setRejectReason}
-        onConfirm={handleReject}
-        loading={loadingAction}
-      />
+      {showRejectModal && (
+        <Suspense fallback={null}>
+          <RejectModal
+            isOpen={showRejectModal}
+            onClose={() => setShowRejectModal(false)}
+            reason={rejectReason}
+            setReason={setRejectReason}
+            onConfirm={handleReject}
+            loading={loadingAction}
+          />
+        </Suspense>
+      )}
 
-      <AuditorModal
-        isOpen={showAuditorModal}
-        onClose={() => setShowAuditorModal(false)}
-        centre={centre}
-        currentUserRole={currentUserRole}
-        onSuccess={(_data, auditor) => {
-          showNotification(`Verification Auditor ${auditor?.name || ''} assigned successfully!`);
-          onRefresh?.();
-        }}
-      />
+      {showAuditorModal && (
+        <Suspense fallback={null}>
+          <AuditorModal
+            isOpen={showAuditorModal}
+            onClose={() => setShowAuditorModal(false)}
+            centre={centre}
+            currentUserRole={currentUserRole}
+            onSuccess={(_data, auditor) => {
+              showNotification(`Verification Auditor ${auditor?.name || ''} assigned successfully!`);
+              onRefresh?.();
+            }}
+          />
+        </Suspense>
+      )}
 
-      <DocActionModal
-        modalState={showDocActionModal}
-        onClose={() => setShowDocActionModal(null)}
-        remarks={docRemarks}
-        setRemarks={setDocRemarks}
-        rejectionReason={docRejectionReason}
-        setRejectionReason={setDocRejectionReason}
-        onConfirm={handleDocAction}
-        loading={loadingAction}
-      />
+      {showDocActionModal && (
+        <Suspense fallback={null}>
+          <DocActionModal
+            modalState={showDocActionModal}
+            onClose={() => setShowDocActionModal(null)}
+            remarks={docRemarks}
+            setRemarks={setDocRemarks}
+            rejectionReason={docRejectionReason}
+            setRejectionReason={setDocRejectionReason}
+            onConfirm={handleDocAction}
+            loading={loadingAction}
+          />
+        </Suspense>
+      )}
 
-      <BankActionModal
-        modalState={showBankActionModal}
-        onClose={() => setShowBankActionModal(null)}
-        remarks={bankRemarks}
-        setRemarks={setBankRemarks}
-        rejectionReason={bankRejectionReason}
-        setRejectionReason={setBankRejectionReason}
-        onConfirm={handleBankAction}
-        loading={loadingAction}
-      />
+      {showBankActionModal && (
+        <Suspense fallback={null}>
+          <BankActionModal
+            modalState={showBankActionModal}
+            onClose={() => setShowBankActionModal(null)}
+            remarks={bankRemarks}
+            setRemarks={setBankRemarks}
+            rejectionReason={bankRejectionReason}
+            setRejectionReason={setBankRejectionReason}
+            onConfirm={handleBankAction}
+            loading={loadingAction}
+          />
+        </Suspense>
+      )}
 
-      <DocPreviewModal
-        previewUrl={previewDocUrl}
-        onClose={() => setPreviewDocUrl(null)}
-      />
+      {previewDocUrl && (
+        <Suspense fallback={null}>
+          <DocPreviewModal
+            previewUrl={previewDocUrl}
+            onClose={() => setPreviewDocUrl(null)}
+          />
+        </Suspense>
+      )}
 
       {showPmReviewModal && latestOnlineAudit && (
         <div className="modal-backdrop" style={{ zIndex: 1250 }} onClick={() => setShowPmReviewModal(false)}>
